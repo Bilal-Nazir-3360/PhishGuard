@@ -103,7 +103,7 @@ def _parse_url(url: str) -> SplitResult:
     return urlsplit(candidate)
 
 
-def _host_and_registered_domain(url: str) -> tuple[str, str, str]:
+def _host_and_registered_domain(url: str) -> tuple[str, str]:
     parsed = _parse_url(url)
     hostname = (parsed.hostname or "").lower().rstrip(".")
     extracted = _TLD_EXTRACT(hostname)
@@ -112,7 +112,7 @@ def _host_and_registered_domain(url: str) -> tuple[str, str, str]:
     ).lower()
     if not registered_domain:
         registered_domain = hostname
-    return hostname, registered_domain, parsed.path.lower()
+    return hostname, registered_domain
 
 
 def _edit_distance_at_most_two(left: str, right: str) -> bool:
@@ -144,16 +144,18 @@ def _looks_like_brand(domain_label: str) -> bool:
 
 
 def _brand_in_untrusted_location(
-    hostname: str, registered_domain: str, path: str
+    hostname: str, registered_domain: str
 ) -> bool:
     if not registered_domain:
         return False
     extracted = _TLD_EXTRACT(hostname)
-    subdomain = extracted.subdomain.lower()
+    subdomain_labels = [
+        label for label in extracted.subdomain.lower().split(".") if label
+    ]
     for brand, real_domains in _BRAND_DOMAINS.items():
         if registered_domain in real_domains:
             continue
-        if brand in subdomain or brand in path:
+        if any(brand in label for label in subdomain_labels):
             return True
     return False
 
@@ -161,7 +163,7 @@ def _brand_in_untrusted_location(
 def analyze_url(url: str) -> list[dict[str, str]]:
     """Return rule findings for a URL, each with a rule, severity, and message."""
     parsed = _parse_url(url)
-    hostname, registered_domain, path = _host_and_registered_domain(url)
+    hostname, registered_domain = _host_and_registered_domain(url)
     findings: list[dict[str, str]] = []
 
     def add(rule: str, severity: str, message: str) -> None:
@@ -200,11 +202,11 @@ def analyze_url(url: str) -> list[dict[str, str]]:
     if domain_label and _looks_like_brand(domain_label):
         add("lookalike_domain", "high", "The registered domain resembles a known brand.")
 
-    if _brand_in_untrusted_location(hostname, registered_domain, path):
+    if _brand_in_untrusted_location(hostname, registered_domain):
         add(
             "brand_in_subdomain",
             "medium",
-            "A brand name appears in the subdomain or path outside its registered domain.",
+            "A brand name appears in a subdomain outside its registered domain.",
         )
 
     host_lower = hostname.lower()
@@ -230,7 +232,7 @@ def _reputation_domains() -> frozenset[str]:
 
 def is_reputable(url: str) -> bool:
     """Return whether the URL's exact registered domain is in the local list."""
-    hostname, registered_domain, _ = _host_and_registered_domain(url)
+    hostname, registered_domain = _host_and_registered_domain(url)
     if hostname == "sites.google.com" or hostname.endswith(".sites.google.com"):
         return False
     if registered_domain in _SHARED_HOSTING_DOMAINS:

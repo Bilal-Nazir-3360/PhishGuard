@@ -8,8 +8,11 @@ from app.url_rules import analyze_url, is_reputable
 
 
 class FixedProbabilityModel:
+    def __init__(self, probability: float = 0.34) -> None:
+        self.probability = probability
+
     def predict_proba(self, features: np.ndarray) -> np.ndarray:
-        probabilities = np.where(features[:, 16] == 1.0, 0.96, 0.34)
+        probabilities = np.full(len(features), self.probability)
         return np.column_stack((1.0 - probabilities, probabilities))
 
 
@@ -41,7 +44,8 @@ def test_predict_url_fuses_model_and_rule_findings(
     assert isinstance(prediction.details["ml_probability_phishing"], float)
     assert isinstance(prediction.details["rules"], list)
     assert isinstance(prediction.details["reputable"], bool)
-    assert 0.0 <= prediction.probability_phishing <= 100.0
+    assert 0.0 <= prediction.probability_phishing <= 99.0
+    assert prediction.details["risk_score"] == prediction.probability_phishing
 
 
 def test_rules_identify_requested_indicators() -> None:
@@ -62,7 +66,7 @@ def test_rules_identify_requested_indicators() -> None:
         ("https://bit.ly/3xYzAb", "shortener"),
         ("https://a.b.c.d.example.com/", "many_subdomains"),
         ("http://example.com:8080/", "nonstandard_port"),
-        ("https://github.com/microsoft/vscode", "brand_in_subdomain"),
+        ("https://microsoft.evil.com/", "brand_in_subdomain"),
     ],
 )
 def test_analyze_url_reports_each_rule(
@@ -81,3 +85,33 @@ def test_analyze_url_reports_each_rule(
 def test_shared_hosting_is_not_reputable() -> None:
     assert not is_reputable("https://project.github.io")
     assert not is_reputable("https://sites.google.com/view/project")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://github.com/microsoft/vscode",
+        "https://evil.com/?next=paypal",
+    ],
+)
+def test_brand_in_subdomain_ignores_path_and_query(url: str) -> None:
+    findings = analyze_url(url)
+
+    assert "brand_in_subdomain" not in {finding["rule"] for finding in findings}
+
+
+def test_shortener_does_not_receive_reputation_discount(
+    model: FixedProbabilityModel,
+) -> None:
+    prediction = predict_url("http://bit.ly/3xYzAb", model)
+
+    assert prediction.details["reputable"] is True
+    assert prediction.probability_phishing == 46.0
+
+
+def test_fused_probability_is_capped_at_99_percent() -> None:
+    model = FixedProbabilityModel(probability=1.0)
+    prediction = predict_url("http://secure-login.paypa1-verify.com/account", model)
+
+    assert prediction.probability_phishing == 99.0
+    assert prediction.details["risk_score"] == 99.0

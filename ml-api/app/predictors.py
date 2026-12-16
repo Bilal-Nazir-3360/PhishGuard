@@ -72,9 +72,13 @@ def predict_url(url: str, model) -> Prediction:
     rules = analyze_url(url)
     reputable = is_reputable(url)
     has_high_severity = any(rule["severity"] == "high" for rule in rules)
-    final_proba = ml_proba * (0.35 if reputable and not has_high_severity else 1.0)
+    has_shortener = any(rule["rule"] == "shortener" for rule in rules)
+    final_proba = ml_proba * (
+        0.35 if reputable and not has_high_severity and not has_shortener else 1.0
+    )
     final_proba += sum(_RULE_SEVERITY_WEIGHTS[rule["severity"]] for rule in rules)
-    final_proba = min(1.0, max(0.0, final_proba))
+    final_proba = min(0.99, max(0.0, final_proba))
+    risk_score = round(final_proba * 100, 2)
     label = _risk_label(final_proba)
     is_phish = label != "safe"
     confidence = final_proba if is_phish else (1.0 - final_proba)
@@ -101,12 +105,13 @@ def predict_url(url: str, model) -> Prediction:
         label=label,
         is_phishing=is_phish,
         confidence=round(confidence * 100, 2),
-        probability_phishing=round(final_proba * 100, 2),
+        probability_phishing=risk_score,
         details={
             "url": url,
             "ml_probability_phishing": round(ml_proba * 100, 2),
             "rules": rules,
             "reputable": reputable,
+            "risk_score": risk_score,
             "suspicious_tokens": suspicious,
             "features": feature_row,
             "top_features": top_features,
