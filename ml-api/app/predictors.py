@@ -9,7 +9,7 @@ import numpy as np
 
 from .email_features import (
     SUSPICIOUS_EMAIL_KEYWORDS,
-    clean_email,
+    clean_email_text,
     find_suspicious_phrases,
     locate_phrase_spans,
 )
@@ -51,6 +51,13 @@ def _recommendation(label: str) -> str:
     return "No strong phishing indicators were detected. Stay cautious as always."
 
 
+def _calibrated_base_estimator(model):
+    calibrated_classifiers = getattr(model, "calibrated_classifiers_", None)
+    if calibrated_classifiers:
+        return calibrated_classifiers[0].estimator
+    return model
+
+
 def predict_url(url: str, model) -> Prediction:
     url = (url or "").strip()
     if not url:
@@ -66,7 +73,7 @@ def predict_url(url: str, model) -> Prediction:
     feature_row = {name: float(value) for name, value in zip(URL_FEATURE_NAMES, feats[0])}
 
     try:
-        importances = getattr(model, "feature_importances_", None)
+        importances = getattr(_calibrated_base_estimator(model), "feature_importances_", None)
         top_features: List[Dict[str, float]] = []
         if importances is not None:
             pairs = list(zip(URL_FEATURE_NAMES, importances, feats[0]))
@@ -99,7 +106,7 @@ def predict_email(text: str, model) -> Prediction:
     if not text or not text.strip():
         raise ValueError("Email text is empty")
 
-    cleaned = clean_email(text)
+    cleaned = clean_email_text(text)
     proba = float(model.predict_proba([cleaned])[0][1])
     label = _risk_label(proba)
     is_phish = label != "safe"
@@ -110,8 +117,9 @@ def predict_email(text: str, model) -> Prediction:
 
     top_terms: List[Dict[str, float]] = []
     try:
-        vectorizer = model.named_steps["tfidf"]
-        clf = model.named_steps["clf"]
+        base_estimator = _calibrated_base_estimator(model)
+        vectorizer = base_estimator.named_steps["tfidf"]
+        clf = base_estimator.named_steps["clf"]
         coefs = clf.coef_[0]
         x = vectorizer.transform([cleaned])
         nz = x.nonzero()[1]

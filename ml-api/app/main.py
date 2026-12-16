@@ -11,12 +11,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from .models import (
+    load_metrics,
     load_or_train_email_model,
     load_or_train_url_model,
+    print_metrics_table,
     train_email_model,
     train_url_model,
 )
 from .predictors import predict_email, predict_url
+from .url_features import InvalidURLError
 
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -28,13 +31,14 @@ class AppState:
     email_model = None
     url_report = None
     email_report = None
+    metrics = None
 
 
 state = AppState()
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(_app: FastAPI):
     log.info("Loading / training URL model...")
     state.url_model, state.url_report = load_or_train_url_model()
     log.info("URL model ready. %s", state.url_report)
@@ -42,6 +46,8 @@ async def lifespan(app: FastAPI):
     log.info("Loading / training Email model...")
     state.email_model, state.email_report = load_or_train_email_model()
     log.info("Email model ready. %s", state.email_report)
+    state.metrics = load_metrics()
+    print_metrics_table(state.metrics)
 
     yield
 
@@ -94,16 +100,15 @@ def health():
 
 @app.get("/metrics")
 def metrics():
-    return {
-        "url": state.url_report.__dict__ if state.url_report else None,
-        "email": state.email_report.__dict__ if state.email_report else None,
-    }
+    return state.metrics or load_metrics()
 
 
 @app.post("/predict/url")
 def predict_url_route(req: URLRequest):
     try:
         pred = predict_url(req.url, state.url_model)
+    except InvalidURLError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return pred.__dict__
@@ -143,11 +148,10 @@ def predict_email_batch_route(req: EmailBatchRequest):
 
 @app.post("/retrain")
 def retrain():
-    _, url_rep = train_url_model()
-    _, email_rep = train_email_model()
-    state.url_report = url_rep
-    state.email_report = email_rep
-    from .models import load_or_train_email_model, load_or_train_url_model  # refresh
-    state.url_model, _ = load_or_train_url_model()
-    state.email_model, _ = load_or_train_email_model()
-    return {"url": url_rep.__dict__, "email": email_rep.__dict__}
+    state.url_model, url_rep = train_url_model()
+    state.email_model, email_rep = train_email_model()
+    state.url_report = url_rep.as_dict()
+    state.email_report = email_rep.as_dict()
+    state.metrics = load_metrics()
+    print_metrics_table(state.metrics)
+    return {"url": state.url_report, "email": state.email_report}

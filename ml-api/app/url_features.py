@@ -12,9 +12,20 @@ from __future__ import annotations
 import math
 import re
 from typing import List, Tuple
-from urllib.parse import urlparse
+from urllib.parse import ParseResult, urlparse
 
 import tldextract
+
+
+class InvalidURLError(ValueError):
+    """Raised when a URL cannot be parsed for feature extraction."""
+
+
+def safe_port(parsed: ParseResult) -> int | None:
+    try:
+        return parsed.port
+    except ValueError:
+        return None
 
 
 SUSPICIOUS_URL_TOKENS: Tuple[str, ...] = (
@@ -92,10 +103,14 @@ def extract_features(url: str) -> List[float]:
     """Extract a fixed-order feature vector from a single URL."""
     raw = url
     url = _normalize(url)
-    parsed = urlparse(url)
-    hostname = parsed.hostname or ""
-    path = parsed.path or ""
-    ext = tldextract.extract(url)
+    try:
+        parsed = urlparse(url)
+        hostname = parsed.hostname or ""
+        port = safe_port(parsed)
+        path = parsed.path or ""
+        ext = tldextract.extract(url)
+    except ValueError as exc:
+        raise InvalidURLError("Invalid URL: unable to parse URL syntax") from exc
     tld = ext.suffix or ""
     subdomain = ext.subdomain or ""
 
@@ -119,7 +134,7 @@ def extract_features(url: str) -> List[float]:
         float(num_subdomains),
         float(1.0 if _IP_RE.match(hostname) else 0.0),
         float(1.0 if parsed.scheme == "https" else 0.0),
-        float(1.0 if parsed.port else 0.0),
+        float(1.0 if port else 0.0),
         float(1.0 if hostname.lower() in SHORTENERS else 0.0),
         float(len(suspicious_tokens_in_url(raw))),
         float(len(tld)),

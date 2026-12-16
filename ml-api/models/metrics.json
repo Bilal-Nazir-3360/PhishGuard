@@ -1,0 +1,49 @@
+{
+  "url": {
+    "name": "url_rf",
+    "accuracy": 0.8576503021948892,
+    "precision": 0.8622701206248764,
+    "recall": 0.8709677419354839,
+    "f1": 0.866597108361902,
+    "false_positive_rate": 0.15741891739179567,
+    "roc_auc": 0.9323844534933154,
+    "confusion_matrix": [
+      [
+        7456,
+        1393
+      ],
+      [
+        1292,
+        8721
+      ]
+    ],
+    "n_train": 81137,
+    "n_test": 18862,
+    "train_size": 81137,
+    "test_size": 18862
+  },
+  "email": {
+    "name": "email_lr",
+    "accuracy": 0.9879166666666667,
+    "precision": 0.9857308777169405,
+    "recall": 0.9901666666666666,
+    "f1": 0.9879437931321194,
+    "false_positive_rate": 0.014333333333333333,
+    "roc_auc": 0.9985046111111111,
+    "confusion_matrix": [
+      [
+        5914,
+        86
+      ],
+      [
+        59,
+        5941
+      ]
+    ],
+    "n_train": 48000,
+    "n_test": 12000,
+    "train_size": 48000,
+    "test_size": 12000
+  },
+  "notes": "Email labels include spam and fraud; safe emails come mostly from mailing lists and business email; email metrics come from a random split of one combined dataset (same-source), so they are not a cross-dataset result."
+}

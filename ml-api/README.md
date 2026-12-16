@@ -5,8 +5,8 @@ FastAPI service exposing two ML models:
 - **URL classifier** — RandomForest on lexical / structural URL features.
 - **Email classifier** — TF-IDF (1–2 grams) + Logistic Regression.
 
-Both models are trained automatically on first start using the embedded
-dataset in `app/datasets.py`. You can override with your own data by placing:
+Both models use their CSV dataset when present and fall back to the embedded
+dataset in `app/datasets.py` only when the corresponding CSV is missing:
 
 - `data/urls.csv`   with columns `url,label` (0 safe, 1 phishing)
 - `data/emails.csv` with columns `text,label` (0 safe, 1 phishing)
@@ -23,6 +23,29 @@ python run.py
 
 The service listens on `http://localhost:8000`. See `/docs` for the full
 OpenAPI UI.
+
+## Training and evaluation
+
+The URL model uses a group-shuffled 80/20 split by registered domain, preventing
+the same domain from appearing in both train and test sets. The email model uses
+a stratified random 80/20 split of the combined email CSV. Both classifiers use
+sigmoid-calibrated probabilities with five-fold cross-validation.
+
+Email text is normalized by the same cleaner during training and prediction:
+HTML, punctuation, and matching email date/time strings are removed, text is
+lowercased, and whitespace is collapsed. Evaluation results (accuracy,
+precision, recall, F1, false-positive rate, ROC-AUC, confusion matrix, and
+sample counts) are written to `models/metrics.json` and returned by `GET /metrics`.
+The email metrics are same-source results from one combined dataset, not a
+cross-dataset evaluation; its labels include spam and fraud.
+
+To retrain while the API is running, from `ml-api` run:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/retrain
+```
+
+Alternatively, set `FORCE_RETRAIN=1` before starting `python run.py`.
 
 ## Endpoints
 

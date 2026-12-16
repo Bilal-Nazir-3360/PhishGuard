@@ -23,10 +23,17 @@ def _load_csv(path: Path, text_col: str) -> Optional[Tuple[List[str], List[int]]
         return None
     df = pd.read_csv(path)
     if text_col not in df.columns or "label" not in df.columns:
-        return None
+        raise ValueError(
+            f"{path} must contain columns {text_col!r} and 'label'"
+        )
     df = df.dropna(subset=[text_col, "label"])
-    texts = df[text_col].astype(str).tolist()
-    labels = df["label"].astype(int).tolist()
+    df[text_col] = df[text_col].astype(str).str.strip()
+    df = df[df[text_col].ne("")]
+    labels = pd.to_numeric(df["label"], errors="raise")
+    if not labels.isin([0, 1]).all():
+        raise ValueError(f"{path} labels must be 0 or 1")
+    texts = df[text_col].tolist()
+    labels = labels.astype(int).tolist()
     return texts, labels
 
 

@@ -64,9 +64,11 @@ pip install -r requirements.txt
 python run.py
 ```
 
-The first launch trains both models from the embedded dataset and caches them
-to `ml-api/models/`. Subsequent starts are instant. Set `FORCE_RETRAIN=1` to
-retrain. ML API runs on `http://localhost:8000` (Swagger at `/docs`).
+The first launch trains both models from `ml-api/data/*.csv` when present,
+falling back to the embedded datasets only when those CSVs are missing. Models
+and evaluation metrics are cached to `ml-api/models/`. Subsequent starts reuse
+the artifacts. Set `FORCE_RETRAIN=1` to retrain. ML API runs on
+`http://localhost:8000` (Swagger at `/docs`).
 
 ### 2) Start the Backend
 
@@ -192,19 +194,21 @@ GET   /health
 
 ## How It Works (Methodology)
 
-1. **Dataset** — Ships with an embedded, curated mini-dataset of phishing and
-   legitimate URLs/emails. Override with your own CSVs under `ml-api/data/`.
+1. **Dataset** — Uses `ml-api/data/urls.csv` and `emails.csv` when present, with
+   an embedded, curated mini-dataset as the fallback.
 2. **URL Features** — `app/url_features.py` extracts 24 numeric features per
    URL: lexical counts, suspicious token presence, IP host, HTTPS, shortener,
    entropy, subdomain depth, etc.
-3. **URL Model** — RandomForestClassifier (300 trees, class-balanced, trained
-   with stratified 80/20 split). Exposes `feature_importances_` for
-   explanation.
-4. **Email Preprocessing** — `app/email_features.py` strips HTML (BS4 + lxml),
-   collapses whitespace, lowercases.
+3. **URL Model** — RandomForestClassifier (300 trees, class-balanced) with
+   sigmoid calibration. Evaluation uses an 80/20 GroupShuffleSplit by
+   registered domain; `feature_importances_` supports explanations.
+4. **Email Preprocessing** — `app/email_features.py` strips HTML, removes
+   punctuation and email date/time strings, lowercases, and collapses
+   whitespace. The same `clean_email_text` function is used for training and
+   prediction.
 5. **Email Model** — TF-IDF (1–2 grams, sublinear TF) piped into a
-   class-balanced Logistic Regression. Positive coefficients on active tokens
-   are used to surface the strongest phishing-leaning terms per message.
+   class-balanced Logistic Regression with sigmoid calibration. Positive
+   coefficients on active tokens surface phishing-leaning terms per message.
 6. **Suspicious Highlighting** — A curated keyword/phrase dictionary is
    scanned on the cleaned text and returned as character spans, which the
    React UI renders as inline `<mark>` elements. The URL scanner uses the
@@ -212,17 +216,19 @@ GET   /health
 7. **Risk Thresholds** — `p >= 0.75` → phishing, `0.45 ≤ p < 0.75` →
    suspicious, else → safe.
 8. **Persistence** — Scans are written to MongoDB (if configured) or an
-   in-memory store. Auth uses bcrypt + JWT.
+   in-memory store. Auth uses bcrypt + JWT. Model evaluation metrics are saved
+   to `ml-api/models/metrics.json`; email metrics are a random same-source
+   split, not a cross-dataset result.
 
 ---
 
 ## Evaluation
 
 Call `GET /api/ml/metrics` (or `http://localhost:8000/metrics` directly) to
-see accuracy / precision / recall / F1 and sample sizes for each model,
-computed on a held-out 20% test split during training. With a richer CSV
-dataset plugged in, the URL model typically reaches **95–98%** F1 and the
-email model **92–97%**.
+see accuracy, precision, recall, F1, false-positive rate, ROC-AUC, confusion
+matrix, and sample sizes saved from the held-out split. URL evaluation splits
+by registered domain; email evaluation is a random same-source split of the
+combined dataset, not a cross-dataset result.
 
 ---
 

@@ -1,31 +1,36 @@
-"""Train and load the URL and Email classifiers.
-
-- URL classifier: RandomForest on engineered URL features.
-- Email classifier: TF-IDF (word + char n-grams) -> Logistic Regression.
-
-Models are cached to disk (`ml-api/models/*.joblib`) and re-trained only if
-missing or if `FORCE_RETRAIN=1` is set in the environment.
-"""
+"""Train, calibrate, evaluate, and cache the URL and email classifiers."""
 
 from __future__ import annotations
 
+import json
 import os
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import List, Tuple
+from typing import Any, List, Tuple
+from urllib.parse import urlsplit
 
 import joblib
 import numpy as np
+import tldextract
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import classification_report
-from sklearn.model_selection import train_test_split
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.pipeline import Pipeline
 
 from .data_loader import try_load_emails_csv, try_load_urls_csv
 from .datasets import load_email_dataset, load_url_dataset
-from .url_features import URL_FEATURE_NAMES, extract_features
+from .email_features import clean_email_text
+from .url_features import InvalidURLError, URL_FEATURE_NAMES, extract_features
 
 
 MODEL_DIR = Path(__file__).resolve().parent.parent / "models"
@@ -33,6 +38,16 @@ MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
 URL_MODEL_PATH = MODEL_DIR / "url_model.joblib"
 EMAIL_MODEL_PATH = MODEL_DIR / "email_model.joblib"
+METRICS_PATH = MODEL_DIR / "metrics.json"
+
+METRICS_NOTES = (
+    "Email labels include spam and fraud; safe emails come mostly from mailing "
+    "lists and business email; email metrics come from a random split of one "
+    "combined dataset (same-source), so they are not a cross-dataset result."
+)
+RANDOM_STATE = 42
+N_JOBS = -1
+_TLD_EXTRACT = tldextract.TLDExtract(suffix_list_urls=())
 
 
 @dataclass
@@ -42,73 +57,175 @@ class TrainReport:
     precision: float
     recall: float
     f1: float
+    false_positive_rate: float
+    roc_auc: float
+    confusion_matrix: List[List[int]]
     n_train: int
     n_test: int
 
+    def as_dict(self) -> dict[str, Any]:
+        result = asdict(self)
+        result["train_size"] = self.n_train
+        result["test_size"] = self.n_test
+        return result
 
-def _metrics_from_report(report: dict) -> Tuple[float, float, float, float]:
-    accuracy = float(report.get("accuracy", 0.0))
-    weighted = report.get("weighted avg", {})
+
+def load_metrics() -> dict[str, Any]:
+    if METRICS_PATH.exists():
+        metrics = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
+        if not isinstance(metrics, dict):
+            raise ValueError(f"{METRICS_PATH} must contain a JSON object")
+    else:
+        metrics = {}
+    metrics.setdefault("url", None)
+    metrics.setdefault("email", None)
+    metrics["notes"] = METRICS_NOTES
+    return metrics
+
+
+def _save_report(key: str, report: TrainReport) -> None:
+    metrics = load_metrics()
+    metrics[key] = report.as_dict()
+    temporary_path = METRICS_PATH.with_suffix(".json.tmp")
+    temporary_path.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+    temporary_path.replace(METRICS_PATH)
+
+
+def _registered_domain(url: str) -> str:
+    candidate = url.strip()
+    if not candidate.lower().startswith(("http://", "https://")):
+        candidate = "http://" + candidate
+    try:
+        host = urlsplit(candidate).hostname
+    except ValueError:
+        host = None
+    host = (host or candidate).lower().rstrip(".")
+    extracted = _TLD_EXTRACT(host)
+    registered_domain = ".".join(
+        part for part in (extracted.domain, extracted.suffix) if part
+    )
+    return registered_domain or host
+
+
+def _url_train_test_split(
+    urls: List[str], features: np.ndarray, labels: np.ndarray
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    groups = np.array([_registered_domain(url) for url in urls], dtype=object)
+    splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=RANDOM_STATE)
+    train_indices, test_indices = next(splitter.split(features, labels, groups=groups))
+    if set(groups[train_indices]).intersection(groups[test_indices]):
+        raise RuntimeError("Registered domains leaked between URL train and test sets")
     return (
-        accuracy,
-        float(weighted.get("precision", 0.0)),
-        float(weighted.get("recall", 0.0)),
-        float(weighted.get("f1-score", 0.0)),
+        features[train_indices],
+        features[test_indices],
+        labels[train_indices],
+        labels[test_indices],
     )
 
 
-def train_url_model() -> Tuple[RandomForestClassifier, TrainReport]:
+def _make_report(
+    name: str,
+    model: CalibratedClassifierCV,
+    X_test: Any,
+    y_test: np.ndarray,
+    n_train: int,
+) -> TrainReport:
+    predictions = model.predict(X_test)
+    phishing_index = list(model.classes_).index(1)
+    probabilities = model.predict_proba(X_test)[:, phishing_index]
+    matrix = confusion_matrix(y_test, predictions, labels=[0, 1])
+    true_negative, false_positive = matrix[0]
+    false_positive_rate = (
+        float(false_positive / (false_positive + true_negative))
+        if false_positive + true_negative
+        else 0.0
+    )
+    return TrainReport(
+        name=name,
+        accuracy=float(accuracy_score(y_test, predictions)),
+        precision=float(precision_score(y_test, predictions, zero_division=0)),
+        recall=float(recall_score(y_test, predictions, zero_division=0)),
+        f1=float(f1_score(y_test, predictions, zero_division=0)),
+        false_positive_rate=false_positive_rate,
+        roc_auc=float(roc_auc_score(y_test, probabilities)),
+        confusion_matrix=matrix.astype(int).tolist(),
+        n_train=n_train,
+        n_test=len(y_test),
+    )
+
+
+def train_url_model() -> Tuple[CalibratedClassifierCV, TrainReport]:
     csv = try_load_urls_csv()
     if csv is not None:
         urls, labels = csv
     else:
         urls, labels = load_url_dataset()
 
-    X = np.array([extract_features(u) for u in urls], dtype=float)
-    y = np.array(labels, dtype=int)
+    valid_urls = []
+    valid_labels = []
+    valid_features = []
+    skipped = 0
+    for url, label in zip(urls, labels):
+        try:
+            features = extract_features(url)
+        except InvalidURLError:
+            skipped += 1
+            continue
+        valid_urls.append(url)
+        valid_labels.append(label)
+        valid_features.append(features)
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
-    )
-    clf = RandomForestClassifier(
-        n_estimators=300,
-        max_depth=None,
-        min_samples_leaf=1,
-        n_jobs=-1,
-        random_state=42,
-        class_weight="balanced",
-    )
-    clf.fit(X_train, y_train)
-    y_pred = clf.predict(X_test)
-    report = classification_report(y_test, y_pred, output_dict=True, zero_division=0)
-    acc, pr, rc, f1 = _metrics_from_report(report)
+    print(f"Skipped {skipped} invalid URL(s) during training.")
+    urls = valid_urls
+    features = np.asarray(valid_features, dtype=float)
+    y = np.asarray(valid_labels, dtype=int)
+    X_train, X_test, y_train, y_test = _url_train_test_split(urls, features, y)
+    if len(np.unique(y_train)) != 2 or len(np.unique(y_test)) != 2:
+        raise ValueError("Grouped URL split must contain both classes in train and test")
 
+    classifier = CalibratedClassifierCV(
+        estimator=RandomForestClassifier(
+            n_estimators=300,
+            max_depth=None,
+            min_samples_leaf=1,
+            n_jobs=N_JOBS,
+            random_state=RANDOM_STATE,
+            class_weight="balanced",
+        ),
+        method="sigmoid",
+        cv=5,
+        n_jobs=N_JOBS,
+    )
+    classifier.fit(X_train, y_train)
+    report = _make_report("url_rf", classifier, X_test, y_test, len(y_train))
     joblib.dump(
-        {"model": clf, "feature_names": list(URL_FEATURE_NAMES)},
+        {"model": classifier, "feature_names": list(URL_FEATURE_NAMES)},
         URL_MODEL_PATH,
     )
-    return clf, TrainReport(
-        name="url_rf",
-        accuracy=acc,
-        precision=pr,
-        recall=rc,
-        f1=f1,
-        n_train=len(X_train),
-        n_test=len(X_test),
-    )
+    _save_report("url", report)
+    return classifier, report
 
 
-def train_email_model() -> Tuple[Pipeline, TrainReport]:
+def train_email_model() -> Tuple[CalibratedClassifierCV, TrainReport]:
     csv = try_load_emails_csv()
     if csv is not None:
         texts, labels = csv
     else:
         texts, labels = load_email_dataset()
 
-    y = np.array(labels, dtype=int)
+    cleaned_texts = [clean_email_text(text) for text in texts]
+    nonempty = [bool(text) for text in cleaned_texts]
+    texts = [text for text, keep in zip(cleaned_texts, nonempty) if keep]
+    y = np.asarray(labels, dtype=int)[nonempty]
+    if len(np.unique(y)) != 2:
+        raise ValueError("Email data must contain both classes after cleaning")
 
     X_train, X_test, y_train, y_test = train_test_split(
-        texts, y, test_size=0.2, random_state=42, stratify=y
+        texts,
+        y,
+        test_size=0.2,
+        random_state=RANDOM_STATE,
+        stratify=y,
     )
     pipeline = Pipeline([
         ("tfidf", TfidfVectorizer(
@@ -117,40 +234,69 @@ def train_email_model() -> Tuple[Pipeline, TrainReport]:
             max_df=1.0,
             sublinear_tf=True,
             strip_accents="unicode",
-            lowercase=True,
+            lowercase=False,
         )),
         ("clf", LogisticRegression(
             max_iter=2000,
             class_weight="balanced",
             C=2.0,
             solver="liblinear",
+            n_jobs=N_JOBS,
         )),
     ])
-    pipeline.fit(X_train, y_train)
-    y_pred = pipeline.predict(X_test)
-    report = classification_report(y_test, y_pred, output_dict=True, zero_division=0)
-    acc, pr, rc, f1 = _metrics_from_report(report)
-
-    joblib.dump(pipeline, EMAIL_MODEL_PATH)
-    return pipeline, TrainReport(
-        name="email_lr",
-        accuracy=acc,
-        precision=pr,
-        recall=rc,
-        f1=f1,
-        n_train=len(X_train),
-        n_test=len(X_test),
+    classifier = CalibratedClassifierCV(
+        estimator=pipeline,
+        method="sigmoid",
+        cv=5,
+        n_jobs=N_JOBS,
     )
+    classifier.fit(X_train, y_train)
+    report = _make_report("email_lr", classifier, X_test, y_test, len(y_train))
+    joblib.dump(classifier, EMAIL_MODEL_PATH)
+    _save_report("email", report)
+    return classifier, report
 
 
-def load_or_train_url_model() -> Tuple[RandomForestClassifier, TrainReport | None]:
+def _saved_report_exists(key: str) -> bool:
+    report = load_metrics().get(key)
+    return isinstance(report, dict) and "roc_auc" in report
+
+
+def load_or_train_url_model() -> Tuple[CalibratedClassifierCV, dict[str, Any] | None]:
     if URL_MODEL_PATH.exists() and os.environ.get("FORCE_RETRAIN") != "1":
         bundle = joblib.load(URL_MODEL_PATH)
-        return bundle["model"], None
+        if (
+            isinstance(bundle, dict)
+            and isinstance(bundle.get("model"), CalibratedClassifierCV)
+            and _saved_report_exists("url")
+        ):
+            return bundle["model"], load_metrics()["url"]
     return train_url_model()
 
 
-def load_or_train_email_model() -> Tuple[Pipeline, TrainReport | None]:
+def load_or_train_email_model() -> Tuple[CalibratedClassifierCV, dict[str, Any] | None]:
     if EMAIL_MODEL_PATH.exists() and os.environ.get("FORCE_RETRAIN") != "1":
-        return joblib.load(EMAIL_MODEL_PATH), None
+        classifier = joblib.load(EMAIL_MODEL_PATH)
+        if isinstance(classifier, CalibratedClassifierCV) and _saved_report_exists("email"):
+            return classifier, load_metrics()["email"]
     return train_email_model()
+
+
+def print_metrics_table(metrics: dict[str, Any]) -> None:
+    columns = (
+        f"{'Model':<10} {'Accuracy':>9} {'Precision':>10} {'Recall':>9} "
+        f"{'F1':>8} {'FPR':>8} {'ROC-AUC':>9} {'Train':>8} {'Test':>8}  Confusion"
+    )
+    print("\n" + columns)
+    print("-" * len(columns))
+    for key in ("url", "email"):
+        report = metrics.get(key)
+        if not report:
+            continue
+        print(
+            f"{key:<10} {report['accuracy']:>9.4f} {report['precision']:>10.4f} "
+            f"{report['recall']:>9.4f} {report['f1']:>8.4f} "
+            f"{report['false_positive_rate']:>8.4f} {report['roc_auc']:>9.4f} "
+            f"{report['train_size']:>8,} {report['test_size']:>8,}  "
+            f"{report['confusion_matrix']}"
+        )

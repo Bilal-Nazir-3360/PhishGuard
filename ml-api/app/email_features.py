@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import List, Set, Tuple
 
 from bs4 import BeautifulSoup
@@ -22,22 +23,27 @@ SUSPICIOUS_EMAIL_KEYWORDS: Tuple[str, ...] = (
 )
 
 
-_HTML_TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
+_DATE_TIME_RE = re.compile(
+    r"\b(?:mon|tue|wed|thu|fri|sat|sun)\.?,?\s+\d{1,2}\s+"
+    r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\.?,?\s+"
+    r"\d{4}\s+\d{2}:?\d{2}:?\d{2}\s+[+-]?\d{4}\b",
+    re.IGNORECASE,
+)
 
 
-def clean_email(text: str) -> str:
-    """Strip HTML, collapse whitespace, and lowercase."""
+def clean_email_text(text: str) -> str:
+    """Normalize email text identically for training, prediction, and spans."""
     if not text:
         return ""
     if "<" in text and ">" in text:
-        try:
-            text = BeautifulSoup(text, "lxml").get_text(separator=" ")
-        except Exception:
-            text = _HTML_TAG_RE.sub(" ", text)
-    text = text.replace("\r", " ").replace("\n", " ")
-    text = _WS_RE.sub(" ", text).strip()
-    return text
+        text = BeautifulSoup(text, "lxml").get_text(separator=" ")
+    text = _DATE_TIME_RE.sub(" ", text).lower()
+    text = "".join(
+        " " if unicodedata.category(character).startswith("P") else character
+        for character in text
+    )
+    return _WS_RE.sub(" ", text).strip()
 
 
 def find_suspicious_phrases(text: str) -> List[str]:
