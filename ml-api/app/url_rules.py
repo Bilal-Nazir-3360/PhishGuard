@@ -34,7 +34,7 @@ _SHARED_HOSTING_DOMAINS = frozenset({
     "sites.google.com",
     "firebaseapp.com",
 })
-_BRAND_DOMAINS = {
+BRAND_DOMAINS = {
     "paypal": {"paypal.com"},
     "google": {"google.com", "google.co.uk", "google.com.pk"},
     "microsoft": {"microsoft.com"},
@@ -84,7 +84,7 @@ _BRAND_DOMAINS = {
     "github": {"github.com"},
     "zoom": {"zoom.us"},
 }
-_BRANDS = tuple(_BRAND_DOMAINS)
+_BRANDS = tuple(BRAND_DOMAINS)
 _SUSPICIOUS_KEYWORDS = (
     "login",
     "verify",
@@ -152,7 +152,7 @@ def _brand_in_untrusted_location(
     subdomain_labels = [
         label for label in extracted.subdomain.lower().split(".") if label
     ]
-    for brand, real_domains in _BRAND_DOMAINS.items():
+    for brand, real_domains in BRAND_DOMAINS.items():
         if registered_domain in real_domains:
             continue
         if any(brand in label for label in subdomain_labels):

@@ -1,0 +1,10 @@
+﻿From: GitHub <noreply@github.com>
+To: student@example.com
+Subject: [PhishGuard] Pull request merged
+Authentication-Results: mx.example.com; spf=pass smtp.mailfrom=github.com; dkim=pass; dmarc=pass
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<p>Your pull request was merged into main.</p>
+<p><a href="https://github.com/Bilal-Nazir-3360/PhishGuard/pull/1">View it on GitHub</a></p>
+</body></html>

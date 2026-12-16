@@ -44,6 +44,25 @@ python -m pip install pytest
 python -m pytest -q tests\test_url_rules.py
 ```
 
+## Email analysis
+
+`POST /predict/email` accepts a raw email in its existing `text` field. Header,
+attachment, HTML-link, and plain-text-link analysis is offline; embedded links
+are analyzed but never opened. Run all tests from the `ml-api` directory:
+
+```powershell
+python -m pytest -q
+```
+
+For example, send a raw message saved as `sample.eml` to a locally running API:
+
+```powershell
+$rawEmail = Get-Content .\sample.eml -Raw
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/predict/email `
+  -ContentType 'application/json' `
+  -Body (@{ text = $rawEmail } | ConvertTo-Json -Depth 4)
+```
+
 ## Training and evaluation
 
 The URL model uses a group-shuffled 80/20 split by registered domain, preventing

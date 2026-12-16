@@ -129,7 +129,7 @@ def predict_url_batch_route(req: URLBatchRequest):
 def predict_email_route(req: EmailRequest):
     combined = f"{req.subject}\n{req.text}" if req.subject else req.text
     try:
-        pred = predict_email(combined, state.email_model)
+        pred = predict_email(combined, state.email_model, state.url_model)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return pred.__dict__
@@ -140,7 +140,7 @@ def predict_email_batch_route(req: EmailBatchRequest):
     results = []
     for t in req.emails:
         try:
-            results.append(predict_email(t, state.email_model).__dict__)
+            results.append(predict_email(t, state.email_model, state.url_model).__dict__)
         except ValueError as e:
             results.append({"error": str(e)})
     return {"results": results}

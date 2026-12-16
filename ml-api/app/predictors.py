@@ -13,6 +13,7 @@ from .email_features import (
     find_suspicious_phrases,
     locate_phrase_spans,
 )
+from .email_analysis import analyze_email
 from .url_features import (
     URL_FEATURE_NAMES,
     extract_features,
@@ -120,15 +121,39 @@ def predict_url(url: str, model) -> Prediction:
     )
 
 
-def predict_email(text: str, model) -> Prediction:
+def predict_email(text: str, model, url_model=None) -> Prediction:
     if not text or not text.strip():
         raise ValueError("Email text is empty")
 
-    cleaned = clean_email_text(text)
-    proba = float(model.predict_proba([cleaned])[0][1])
-    label = _risk_label(proba)
+    analysis = analyze_email(text)
+    cleaned = clean_email_text(analysis["visible_text"])
+    ml_proba = float(model.predict_proba([cleaned])[0][1])
+    links: List[Dict[str, Any]] = []
+    findings = list(analysis["findings"])
+    if analysis["links"] and url_model is None:
+        raise ValueError("A URL model is required to analyze email links")
+    link_probabilities: list[float] = []
+    for link in analysis["links"]:
+        link_prediction = predict_url(link["url"], url_model)
+        links.append({
+            "url": link["url"],
+            "display_url": link["display_url"],
+            "label": link_prediction.label,
+            "probability": link_prediction.probability_phishing,
+        })
+        link_probabilities.append(link_prediction.probability_phishing / 100)
+        findings.extend(link_prediction.details["rules"])
+
+    final_proba = ml_proba + sum(
+        _RULE_SEVERITY_WEIGHTS[finding["severity"]] for finding in findings
+    )
+    if link_probabilities:
+        final_proba = max(final_proba, 0.8 * max(link_probabilities))
+    final_proba = min(0.99, max(0.0, final_proba))
+    risk_score = round(final_proba * 100, 2)
+    label = _risk_label(final_proba)
     is_phish = label != "safe"
-    confidence = proba if is_phish else (1.0 - proba)
+    confidence = final_proba if is_phish else (1.0 - final_proba)
 
     phrases = find_suspicious_phrases(cleaned)
     spans = locate_phrase_spans(cleaned, phrases)
@@ -155,13 +180,19 @@ def predict_email(text: str, model) -> Prediction:
         label=label,
         is_phishing=is_phish,
         confidence=round(confidence * 100, 2),
-        probability_phishing=round(proba * 100, 2),
+        probability_phishing=risk_score,
         details={
             "cleaned_text": cleaned,
             "suspicious_phrases": phrases,
             "highlight_spans": spans,
             "top_terms": top_terms,
             "keyword_dictionary_size": len(SUSPICIOUS_EMAIL_KEYWORDS),
+            "ml_probability_phishing": round(ml_proba * 100, 2),
+            "findings": findings,
+            "links": links,
+            "auth": analysis["auth"],
+            "risk_score": risk_score,
+            "reasons": [finding["message"] for finding in findings],
             "recommendation": _recommendation(label),
         },
     )
