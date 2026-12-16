@@ -7,6 +7,8 @@ __pycache__/
 *.pyo
 ml-api/models/*.joblib
 ml-api/data/*.csv
+ml-api/data/*.txt
+!ml-api/data/reputation_top100k.txt
 .env
 .env.local
 .DS_Store

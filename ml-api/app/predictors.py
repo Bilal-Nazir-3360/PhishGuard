@@ -18,6 +18,10 @@ from .url_features import (
     extract_features,
     suspicious_tokens_in_url,
 )
+from .url_rules import analyze_url, is_reputable
+
+
+_RULE_SEVERITY_WEIGHTS = {"high": 0.25, "medium": 0.12, "low": 0.05}
 
 
 @dataclass
@@ -64,10 +68,16 @@ def predict_url(url: str, model) -> Prediction:
         raise ValueError("URL is empty")
 
     feats = np.array([extract_features(url)], dtype=float)
-    proba = float(model.predict_proba(feats)[0][1])
-    label = _risk_label(proba)
+    ml_proba = float(model.predict_proba(feats)[0][1])
+    rules = analyze_url(url)
+    reputable = is_reputable(url)
+    has_high_severity = any(rule["severity"] == "high" for rule in rules)
+    final_proba = ml_proba * (0.35 if reputable and not has_high_severity else 1.0)
+    final_proba += sum(_RULE_SEVERITY_WEIGHTS[rule["severity"]] for rule in rules)
+    final_proba = min(1.0, max(0.0, final_proba))
+    label = _risk_label(final_proba)
     is_phish = label != "safe"
-    confidence = proba if is_phish else (1.0 - proba)
+    confidence = final_proba if is_phish else (1.0 - final_proba)
 
     suspicious = suspicious_tokens_in_url(url)
     feature_row = {name: float(value) for name, value in zip(URL_FEATURE_NAMES, feats[0])}
@@ -91,9 +101,12 @@ def predict_url(url: str, model) -> Prediction:
         label=label,
         is_phishing=is_phish,
         confidence=round(confidence * 100, 2),
-        probability_phishing=round(proba * 100, 2),
+        probability_phishing=round(final_proba * 100, 2),
         details={
             "url": url,
+            "ml_probability_phishing": round(ml_proba * 100, 2),
+            "rules": rules,
+            "reputable": reputable,
             "suspicious_tokens": suspicious,
             "features": feature_row,
             "top_features": top_features,

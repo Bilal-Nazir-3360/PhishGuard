@@ -24,6 +24,26 @@ python run.py
 The service listens on `http://localhost:8000`. See `/docs` for the full
 OpenAPI UI.
 
+## URL rules and reputation
+
+URL predictions combine the ML score with rule findings and a local reputation
+list. Generate `data/reputation_top100k.txt` from `data/raw/top-1m.csv` while
+working from the `ml-api` directory:
+
+```powershell
+python scripts\build_reputation.py
+```
+
+The URL prediction response keeps `probability_phishing` as the final fused
+percentage and adds `ml_probability_phishing`, `rules`, and `reputable` under
+`details`. Run the focused tests from the same directory (install pytest if
+needed):
+
+```powershell
+python -m pip install pytest
+python -m pytest -q tests\test_url_rules.py
+```
+
 ## Training and evaluation
 
 The URL model uses a group-shuffled 80/20 split by registered domain, preventing
