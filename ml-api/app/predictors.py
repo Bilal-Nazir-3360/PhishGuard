@@ -144,7 +144,30 @@ def predict_email(text: str, model, url_model=None) -> Prediction:
         link_probabilities.append(link_prediction.probability_phishing / 100)
         findings.extend(link_prediction.details["rules"])
 
-    final_proba = ml_proba + sum(
+    short_text = len(cleaned.split()) < 40
+    has_risky_links = any(link["label"] != "safe" for link in links)
+    adjusted_ml_proba = ml_proba
+    if short_text and not findings and not has_risky_links:
+        adjusted_ml_proba = (adjusted_ml_proba + 0.5) / 2
+
+    auth = analysis["auth"]
+    authentication_passed = (
+        auth["dmarc"] == "pass"
+        or (auth["spf"] == "pass" and auth["dkim"] == "pass")
+    )
+    sender_domain = analysis["from_domain"]
+    sender_is_reputable = bool(sender_domain and is_reputable(sender_domain))
+    all_links_safe = all(link["label"] == "safe" for link in links)
+    trusted_sender = (
+        authentication_passed
+        and sender_is_reputable
+        and not findings
+        and all_links_safe
+    )
+    if trusted_sender:
+        adjusted_ml_proba *= 0.4
+
+    final_proba = adjusted_ml_proba + sum(
         _RULE_SEVERITY_WEIGHTS[finding["severity"]] for finding in findings
     )
     if link_probabilities:
@@ -154,6 +177,9 @@ def predict_email(text: str, model, url_model=None) -> Prediction:
     label = _risk_label(final_proba)
     is_phish = label != "safe"
     confidence = final_proba if is_phish else (1.0 - final_proba)
+    reasons = [finding["message"] for finding in findings]
+    if trusted_sender:
+        reasons.append("Sender authentication passed and all links look safe.")
 
     phrases = find_suspicious_phrases(cleaned)
     spans = locate_phrase_spans(cleaned, phrases)
@@ -190,9 +216,10 @@ def predict_email(text: str, model, url_model=None) -> Prediction:
             "ml_probability_phishing": round(ml_proba * 100, 2),
             "findings": findings,
             "links": links,
-            "auth": analysis["auth"],
+            "auth": auth,
             "risk_score": risk_score,
-            "reasons": [finding["message"] for finding in findings],
+            "reasons": reasons,
+            "short_text": short_text,
             "recommendation": _recommendation(label),
         },
     )

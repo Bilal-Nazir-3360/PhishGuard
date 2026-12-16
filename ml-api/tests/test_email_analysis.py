@@ -1,9 +1,15 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 
 from app.email_analysis import analyze_email
 from app.predictors import predict_email
+from app.url_rules import is_reputable
+
+
+SAMPLES = Path(__file__).parent / "samples"
 
 
 class FixedProbabilityModel:
@@ -156,3 +162,84 @@ def test_email_analysis_limits_links_to_twenty() -> None:
     analysis = analyze_email(text)
 
     assert len(analysis["links"]) == 20
+
+
+def test_legit_sample_is_safe_with_trusted_sender_discount() -> None:
+    raw_email = (SAMPLES / "legit.eml").read_text(encoding="utf-8-sig")
+    prediction = predict_email(
+        raw_email,
+        FixedProbabilityModel(0.69),
+        FixedProbabilityModel(0.05),
+    )
+
+    assert prediction.label == "safe"
+    assert prediction.details["findings"] == []
+    assert prediction.details["short_text"] is True
+    assert "Sender authentication passed and all links look safe." in (
+        prediction.details["reasons"]
+    )
+
+
+def test_phish_sample_remains_phishing_without_short_text_adjustment() -> None:
+    raw_email = (SAMPLES / "phish.eml").read_text(encoding="utf-8-sig")
+    prediction = predict_email(
+        raw_email,
+        FixedProbabilityModel(0.69),
+        FixedProbabilityModel(0.90),
+    )
+
+    assert prediction.label == "phishing"
+    assert prediction.details["short_text"] is True
+    assert prediction.details["findings"]
+    assert "Sender authentication passed and all links look safe." not in (
+        prediction.details["reasons"]
+    )
+
+
+def test_passing_auth_from_unreputable_sender_is_not_discounted() -> None:
+    sender_domain = "unlisted-sender-domain-726191.com"
+    assert not is_reputable(sender_domain)
+    raw_email = f"""From: Project Desk <sender@{sender_domain}>
+Authentication-Results: mx.example.com; spf=pass; dkim=pass; dmarc=pass
+Content-Type: text/html; charset="utf-8"
+
+<a href="https://github.com/">Open the project</a>"""
+
+    prediction = predict_email(
+        raw_email,
+        FixedProbabilityModel(0.69),
+        FixedProbabilityModel(0.05),
+    )
+
+    assert prediction.label == "suspicious"
+    assert prediction.details["short_text"] is True
+    assert prediction.details["findings"] == []
+    assert prediction.probability_phishing == 59.5
+    assert "Sender authentication passed and all links look safe." not in (
+        prediction.details["reasons"]
+    )
+
+
+def test_unreputable_sender_with_suspicious_link_is_not_discounted() -> None:
+    sender_domain = "unlisted-sender-domain-726191.com"
+    link_domain = "unlisted-link-domain-726191.com"
+    assert not is_reputable(sender_domain)
+    assert not is_reputable(link_domain)
+    raw_email = f"""From: Project Desk <sender@{sender_domain}>
+Authentication-Results: mx.example.com; spf=pass; dkim=pass; dmarc=pass
+Content-Type: text/html; charset="utf-8"
+
+<a href="https://{link_domain}/resource">Open the notice</a>"""
+
+    prediction = predict_email(
+        raw_email,
+        FixedProbabilityModel(0.69),
+        FixedProbabilityModel(0.70),
+    )
+
+    assert prediction.label == "suspicious"
+    assert prediction.details["links"][0]["label"] == "suspicious"
+    assert prediction.probability_phishing == 69.0
+    assert "Sender authentication passed and all links look safe." not in (
+        prediction.details["reasons"]
+    )

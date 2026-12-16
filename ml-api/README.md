@@ -48,7 +48,11 @@ python -m pytest -q tests\test_url_rules.py
 
 `POST /predict/email` accepts a raw email in its existing `text` field. Header,
 attachment, HTML-link, and plain-text-link analysis is offline; embedded links
-are analyzed but never opened. Run all tests from the `ml-api` directory:
+are analyzed but never opened. Email risk fusion also accounts for short-message
+uncertainty and discounts the ML score only for authenticated senders on
+reputable domains when every link is safe and no findings are present. The
+response includes `details.short_text` for messages under 40 cleaned words.
+Run all tests from the `ml-api` directory:
 
 ```powershell
 python -m pytest -q

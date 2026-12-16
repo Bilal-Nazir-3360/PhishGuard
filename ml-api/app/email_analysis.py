@@ -187,7 +187,7 @@ def _add_header_findings(
     auth: dict[str, str],
     raw: str,
     visible_text: str,
-) -> None:
+) -> str:
     for method in ("spf", "dkim", "dmarc"):
         auth[method] = _auth_status(message, method)
         if auth[method] == "fail":
@@ -280,6 +280,7 @@ def _add_header_findings(
             "high",
             f"The message includes a potentially dangerous attachment: {risky_filename}.",
         )
+    return from_domain
 
 
 def _extract_html(
@@ -330,6 +331,7 @@ def _is_html(value: str) -> bool:
 
 def analyze_email(raw_or_text: str) -> dict[str, Any]:
     """Extract visible body text, offline link metadata, auth status, and findings."""
+    raw_or_text = raw_or_text.lstrip("\ufeff")
     has_headers = _looks_like_raw_email(raw_or_text)
     message = Parser(policy=policy.default).parsestr(raw_or_text) if has_headers else None
     findings: list[dict[str, str]] = []
@@ -369,6 +371,7 @@ def analyze_email(raw_or_text: str) -> dict[str, Any]:
 
     links = links[:_MAX_LINKS]
     visible_text = "\n".join(part for part in visible_parts if part)
+    from_domain = ""
 
     for link in links:
         if not link["html"]:
@@ -388,11 +391,14 @@ def analyze_email(raw_or_text: str) -> dict[str, Any]:
             )
 
     if message is not None:
-        _add_header_findings(message, findings, auth, raw_or_text, visible_text)
+        from_domain = _add_header_findings(
+            message, findings, auth, raw_or_text, visible_text
+        )
 
     return {
         "visible_text": visible_text,
         "links": links,
         "findings": findings,
         "auth": auth,
+        "from_domain": from_domain,
     }
