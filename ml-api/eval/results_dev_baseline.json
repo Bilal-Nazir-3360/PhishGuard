@@ -1,0 +1,169 @@
+{
+  "evaluation_set": "dev_set.jsonl",
+  "item_count": 40,
+  "label_mapping": {
+    "safe": 0,
+    "phishing": 1,
+    "suspicious_prediction": 1
+  },
+  "overall": {
+    "count": 40,
+    "accuracy": 0.75,
+    "precision": 0.6666666666666666,
+    "recall": 1.0,
+    "f1": 0.8,
+    "false_positive_rate": 0.5,
+    "confusion_matrix": {
+      "true_negative": 10,
+      "false_positive": 10,
+      "false_negative": 0,
+      "true_positive": 20
+    }
+  },
+  "by_kind": {
+    "email": {
+      "count": 20,
+      "accuracy": 0.85,
+      "precision": 0.7692307692307693,
+      "recall": 1.0,
+      "f1": 0.8695652173913044,
+      "false_positive_rate": 0.3,
+      "confusion_matrix": {
+        "true_negative": 7,
+        "false_positive": 3,
+        "false_negative": 0,
+        "true_positive": 10
+      }
+    },
+    "sms": {
+      "count": 20,
+      "accuracy": 0.65,
+      "precision": 0.5882352941176471,
+      "recall": 1.0,
+      "f1": 0.7407407407407407,
+      "false_positive_rate": 0.7,
+      "confusion_matrix": {
+        "true_negative": 3,
+        "false_positive": 7,
+        "false_negative": 0,
+        "true_positive": 10
+      }
+    },
+    "url": {
+      "count": 0,
+      "accuracy": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "false_positive_rate": 0.0,
+      "confusion_matrix": {
+        "true_negative": 0,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_positive": 0
+      }
+    }
+  },
+  "by_lang": {
+    "en": {
+      "count": 20,
+      "accuracy": 0.85,
+      "precision": 0.7692307692307693,
+      "recall": 1.0,
+      "f1": 0.8695652173913044,
+      "false_positive_rate": 0.3,
+      "confusion_matrix": {
+        "true_negative": 7,
+        "false_positive": 3,
+        "false_negative": 0,
+        "true_positive": 10
+      }
+    },
+    "roman_urdu": {
+      "count": 20,
+      "accuracy": 0.65,
+      "precision": 0.5882352941176471,
+      "recall": 1.0,
+      "f1": 0.7407407407407407,
+      "false_positive_rate": 0.7,
+      "confusion_matrix": {
+        "true_negative": 3,
+        "false_positive": 7,
+        "false_negative": 0,
+        "true_positive": 10
+      }
+    }
+  },
+  "misclassified": [
+    {
+      "id": "dev-email-safe-shipping-01",
+      "text_preview": "Subject: Package update: arriving tomorrow Your package is in transit and is exp",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 45.82
+    },
+    {
+      "id": "dev-email-safe-reset-01",
+      "text_preview": "Subject: Your requested account recovery link You started account recovery from ",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 70.33
+    },
+    {
+      "id": "dev-email-safe-release-01",
+      "text_preview": "Subject: Scheduled update for the design application The design application will",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 49.87
+    },
+    {
+      "id": "dev-sms-safe-appointment-01",
+      "text_preview": "Aap ki kal wali appointment subah 10 baje hai. Agar waqt badalna ho to booking a",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 59.06
+    },
+    {
+      "id": "dev-sms-safe-family-01",
+      "text_preview": "Ghar se nikalte waqt darwaza band kar dena. Chabi hamesha wali jagah par rakh di",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 73.7
+    },
+    {
+      "id": "dev-sms-safe-otp-01",
+      "text_preview": "Aap ki mangi hui app login tasdeeq ka code [OTP] hai. Isay kisi ko na batayein. ",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 64.17
+    },
+    {
+      "id": "dev-sms-safe-utility-01",
+      "text_preview": "Aap ka pani ka bill ada ho gaya hai. Receipt apni utility app ki payment history",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 72.1
+    },
+    {
+      "id": "dev-sms-safe-transit-01",
+      "text_preview": "Bus route par traffic ki wajah se 10 minute ki dair hai. Agli service apne mamoo",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.45
+    },
+    {
+      "id": "dev-sms-safe-pickup-01",
+      "text_preview": "Aap ki kitabain counter par tayyar hain. Library card dikha kar aaj closing se p",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 72.41
+    },
+    {
+      "id": "dev-sms-safe-game-01",
+      "text_preview": "Aaj shaam football ground par milte hain. Match 6 baje shuru hoga, apni water bo",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 71.93
+    }
+  ]
+}

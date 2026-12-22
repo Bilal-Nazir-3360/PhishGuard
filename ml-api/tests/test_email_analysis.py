@@ -118,6 +118,35 @@ def test_plain_text_email_without_headers_has_none_auth_status() -> None:
     assert prediction.label == "safe"
 
 
+def test_handwritten_english_phishing_email_does_not_need_review() -> None:
+    text = "Urgent: verify your account password now."
+
+    prediction = predict_email(text, FixedProbabilityModel(0.90))
+
+    assert prediction.details["needs_review"] is False
+
+
+def test_handwritten_roman_urdu_sms_needs_review() -> None:
+    text = (
+        "Aap ka bank account band ho gaya hai. Abhi apna password bhejein "
+        "warna paisay chalay jayenge."
+    )
+
+    prediction = predict_email(text, FixedProbabilityModel(0.90))
+
+    assert prediction.details["needs_review"] is True
+    assert prediction.details["review_reason"] == (
+        "Most of this text uses words the model has not seen (for example a "
+        "language it was not trained on), so the score is unreliable."
+    )
+
+
+def test_text_under_five_tokens_does_not_need_review() -> None:
+    prediction = predict_email("Aap ka account band", FixedProbabilityModel(0.90))
+
+    assert prediction.details["needs_review"] is False
+
+
 def test_risky_attachment_in_headers_is_reported() -> None:
     analysis = analyze_email(
         "From: Sender <sender@example.com>\n"

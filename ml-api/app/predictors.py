@@ -14,6 +14,8 @@ from .email_features import (
     locate_phrase_spans,
 )
 from .email_analysis import analyze_email
+from .config import COVERAGE_REVIEW_THRESHOLD
+from .email_vocab import text_vocab_coverage
 from .url_features import (
     URL_FEATURE_NAMES,
     extract_features,
@@ -127,6 +129,10 @@ def predict_email(text: str, model, url_model=None) -> Prediction:
 
     analysis = analyze_email(text)
     cleaned = clean_email_text(analysis["visible_text"])
+    coverage = text_vocab_coverage(cleaned, model)
+    needs_review = (
+        coverage < COVERAGE_REVIEW_THRESHOLD and len(cleaned.split()) >= 5
+    )
     ml_proba = float(model.predict_proba([cleaned])[0][1])
     links: List[Dict[str, Any]] = []
     findings = list(analysis["findings"])
@@ -209,6 +215,14 @@ def predict_email(text: str, model, url_model=None) -> Prediction:
         probability_phishing=risk_score,
         details={
             "cleaned_text": cleaned,
+            "coverage": round(coverage, 3),
+            "needs_review": needs_review,
+            "review_reason": (
+                "Most of this text uses words the model has not seen (for example "
+                "a language it was not trained on), so the score is unreliable."
+                if needs_review
+                else None
+            ),
             "suspicious_phrases": phrases,
             "highlight_spans": spans,
             "top_terms": top_terms,
