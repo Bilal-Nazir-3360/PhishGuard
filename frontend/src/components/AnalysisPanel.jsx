@@ -1,10 +1,20 @@
 function formatPercent(value) {
-  const number = typeof value === 'number'
+  const number = getNumber(value);
+  return Number.isFinite(number) ? `${number.toFixed(1)}%` : null;
+}
+
+function formatMlPercent(value) {
+  const number = getNumber(value);
+  if (!Number.isFinite(number)) return null;
+  return number >= 99.95 ? 'over 99.9%' : `${number.toFixed(1)}%`;
+}
+
+function getNumber(value) {
+  return typeof value === 'number'
     ? value
     : typeof value === 'string' && value.trim()
       ? Number(value)
       : NaN;
-  return Number.isFinite(number) ? `${number.toFixed(1)}%` : null;
 }
 
 function badgeClass(status) {
@@ -52,21 +62,23 @@ export default function AnalysisPanel({ details }) {
   const rules = Array.isArray(rawRules)
     ? rawRules.filter((rule) => rule && typeof rule.message === 'string' && rule.message.trim())
     : [];
-  const mlProbability = formatPercent(data.ml_probability_phishing);
+  const ruleMessages = new Set(rules.map((rule) => rule.message.trim()));
+  const notes = reasons.filter((reason) => !ruleMessages.has(reason.trim()));
+  const mlProbability = formatMlPercent(data.ml_probability_phishing);
   const riskScore = formatPercent(data.risk_score);
   const hasScore = mlProbability !== null && riskScore !== null;
 
-  if (!reasons.length && !hasAuth && !links.length && !rules.length && data.reputable !== true && !hasScore) {
+  if (!notes.length && !hasAuth && !links.length && !rules.length && data.reputable !== true && !hasScore) {
     return null;
   }
 
   return (
     <section className="card p-5 space-y-5">
-      {reasons.length > 0 && (
+      {notes.length > 0 && (
         <div>
-          <h2 className="label mb-2">Why this verdict</h2>
+          <h2 className="label mb-2">Notes</h2>
           <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
-            {reasons.map((reason, index) => <li key={`${reason}-${index}`}>{reason}</li>)}
+            {notes.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
           </ul>
         </div>
       )}

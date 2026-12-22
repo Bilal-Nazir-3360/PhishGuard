@@ -122,7 +122,7 @@ export default function EmailScanPage() {
               </div>
               <ConfidenceGauge
                 label={result.label}
-                confidence={result.confidence}
+                riskScore={details.risk_score}
                 probabilityPhishing={result.probability_phishing}
               />
               <div className="rounded-lg bg-slate-50 ring-1 ring-slate-200 p-3 text-sm text-slate-700">

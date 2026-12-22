@@ -1,8 +1,9 @@
 import { labelStyles } from './RiskBadge.jsx';
 
-export default function ConfidenceGauge({ label, confidence, probabilityPhishing }) {
+export default function ConfidenceGauge({ label, riskScore, probabilityPhishing }) {
   const s = labelStyles(label);
-  const pct = Math.max(0, Math.min(100, Number(confidence) || 0));
+  const score = riskScore ?? probabilityPhishing;
+  const pct = Math.max(0, Math.min(100, Number(score) || 0));
   const circumference = 2 * Math.PI * 52;
   const offset = circumference - (pct / 100) * circumference;
 
@@ -29,7 +30,7 @@ export default function ConfidenceGauge({ label, confidence, probabilityPhishing
         <div className="absolute inset-0 grid place-items-center">
           <div className="text-center">
             <div className={`text-2xl font-bold ${s.text}`}>{pct.toFixed(1)}%</div>
-            <div className="text-[10px] uppercase tracking-wider text-slate-500">Confidence</div>
+            <div className="text-[10px] uppercase tracking-wider text-slate-500">Risk score</div>
           </div>
         </div>
       </div>
@@ -39,12 +40,11 @@ export default function ConfidenceGauge({ label, confidence, probabilityPhishing
         <div className="h-2 bg-slate-200 rounded-full overflow-hidden w-56 max-w-full">
           <div
             className={`h-full bg-gradient-to-r ${s.accent}`}
-            style={{ width: `${Math.max(0, Math.min(100, probabilityPhishing || 0))}%` }}
+            style={{ width: `${pct}%` }}
           />
         </div>
         <div className="text-xs text-slate-500">
-          Model estimates a <span className="font-semibold text-slate-700">{(probabilityPhishing || 0).toFixed(1)}%</span>{' '}
-          probability that this input is phishing.
+          Estimated risk after ML, rules, and reputation checks.
         </div>
       </div>
     </div>
