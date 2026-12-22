@@ -114,6 +114,15 @@ export default function EmailScanPage() {
 
       {result && (
         <>
+          {details.needs_review === true && (
+            <div className="rounded-lg bg-amber-50 p-4 text-amber-950 ring-1 ring-amber-300">
+              <h2 className="font-semibold">Needs review</h2>
+              <p className="mt-1 text-sm">{details.review_reason}</p>
+              <p className="mt-2 text-sm font-medium">
+                Do not rely on the score below. Check this message manually or ask someone you trust.
+              </p>
+            </div>
+          )}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div className="card p-6 lg:col-span-1 space-y-4">
               <div className="flex items-center justify-between">
@@ -124,6 +133,7 @@ export default function EmailScanPage() {
                 label={result.label}
                 riskScore={details.risk_score}
                 probabilityPhishing={result.probability_phishing}
+                needsReview={details.needs_review === true}
               />
               <div className="rounded-lg bg-slate-50 ring-1 ring-slate-200 p-3 text-sm text-slate-700">
                 <div className="label mb-1">Recommendation</div>

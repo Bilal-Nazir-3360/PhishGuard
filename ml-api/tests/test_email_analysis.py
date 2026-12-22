@@ -202,6 +202,7 @@ def test_legit_sample_is_safe_with_trusted_sender_discount() -> None:
     )
 
     assert prediction.label == "safe"
+    assert prediction.details["needs_review"] is False
     assert prediction.details["findings"] == []
     assert prediction.details["short_text"] is True
     assert "Sender authentication passed and all links look safe." in (

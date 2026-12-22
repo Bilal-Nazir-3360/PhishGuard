@@ -51,12 +51,24 @@ def _resolve_vectorizer(model_or_vectorizer=None):
     return load_email_vectorizer()
 
 
-def text_vocab_coverage(cleaned_text: str, model_or_vectorizer=None) -> float:
-    """Return the share of vectorizer-tokenized words in the email vocabulary."""
+def text_vocab_coverage_and_unknown_tokens(
+    cleaned_text: str, model_or_vectorizer=None
+) -> tuple[float, int]:
+    """Return vocabulary coverage and the count of unknown word tokens."""
     vectorizer = _resolve_vectorizer(model_or_vectorizer)
     vocabulary = vectorizer.vocabulary_
     preprocess = vectorizer.build_preprocessor()
     tokenize = vectorizer.build_tokenizer()
     tokens = tokenize(preprocess(cleaned_text))
     covered = sum(token in vocabulary for token in tokens)
-    return covered / len(tokens) if tokens else 0.0
+    unknown_tokens = len(tokens) - covered
+    coverage = covered / len(tokens) if tokens else 0.0
+    return coverage, unknown_tokens
+
+
+def text_vocab_coverage(cleaned_text: str, model_or_vectorizer=None) -> float:
+    """Return the share of vectorizer-tokenized words in the email vocabulary."""
+    coverage, _ = text_vocab_coverage_and_unknown_tokens(
+        cleaned_text, model_or_vectorizer
+    )
+    return coverage

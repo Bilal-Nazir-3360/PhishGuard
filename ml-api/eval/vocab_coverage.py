@@ -13,7 +13,10 @@ ROOT_DIR = EVAL_DIR.parent
 sys.path.insert(0, str(ROOT_DIR))
 
 from app.email_features import clean_email_text
-from app.email_vocab import load_email_vectorizer, text_vocab_coverage
+from app.email_vocab import (
+    load_email_vectorizer,
+    text_vocab_coverage_and_unknown_tokens,
+)
 
 
 SET_NAMES = ("eval_set.jsonl", "dev_set.jsonl")
@@ -49,7 +52,9 @@ def measure_coverage(items: list[dict[str, Any]], vectorizer) -> list[dict[str, 
     results = []
     for item in items:
         cleaned = clean_email_text(item["text"])
-        coverage = text_vocab_coverage(cleaned, vectorizer)
+        coverage, unknown_tokens = text_vocab_coverage_and_unknown_tokens(
+            cleaned, vectorizer
+        )
         results.append({
             "set": item["_set"],
             "id": item["id"],
@@ -57,6 +62,7 @@ def measure_coverage(items: list[dict[str, Any]], vectorizer) -> list[dict[str, 
             "lang": item["lang"],
             "label": item["label"],
             "coverage": coverage,
+            "unknown_tokens": unknown_tokens,
         })
     return results
 
@@ -72,17 +78,20 @@ def main() -> None:
     groups = defaultdict(list)
     for result in results:
         key = (result["set"], result["kind"], result["lang"], result["label"])
-        groups[key].append(result["coverage"])
+        groups[key].append((result["coverage"], result["unknown_tokens"]))
 
     print("Vocab coverage: cleaned-text word tokens found in the saved email TF-IDF vocabulary.")
     print("URLs are tokenized with the same saved email vectorizer; empty token lists have 0.000 coverage.")
     print("\nBy set, kind, language, and label:")
     for key in sorted(groups):
-        values = groups[key]
+        coverage_values = [value[0] for value in groups[key]]
+        unknown_token_values = [value[1] for value in groups[key]]
         print(
             f"{key[0]:<14} kind={key[1]:<5} lang={key[2]:<10} label={label_name(key[3]):<8} "
-            f"n={len(values):>2} mean={sum(values) / len(values):.3f} "
-            f"min={min(values):.3f} max={max(values):.3f}"
+            f"n={len(coverage_values):>2} mean={sum(coverage_values) / len(coverage_values):.3f} "
+            f"min={min(coverage_values):.3f} max={max(coverage_values):.3f} "
+            f"unknown_mean={sum(unknown_token_values) / len(unknown_token_values):.2f} "
+            f"unknown_min={min(unknown_token_values)}"
         )
 
     ordered = sorted(results, key=lambda result: (result["coverage"], result["set"], result["id"]))
@@ -90,6 +99,7 @@ def main() -> None:
     for result in ordered[:10]:
         print(
             f"- {result['set']} {result['id']}: coverage={result['coverage']:.3f}, "
+            f"unknown_tokens={result['unknown_tokens']}, "
             f"label={label_name(result['label'])}"
         )
     print("\n10 highest coverage items:")
