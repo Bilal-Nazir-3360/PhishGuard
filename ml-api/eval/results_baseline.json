@@ -1,0 +1,211 @@
+{
+  "evaluation_set": "eval_set.jsonl",
+  "item_count": 60,
+  "label_mapping": {
+    "safe": 0,
+    "phishing": 1,
+    "suspicious_prediction": 1
+  },
+  "overall": {
+    "count": 60,
+    "accuracy": 0.7333333333333333,
+    "precision": 0.6521739130434783,
+    "recall": 1.0,
+    "f1": 0.7894736842105263,
+    "false_positive_rate": 0.5333333333333333,
+    "confusion_matrix": {
+      "true_negative": 14,
+      "false_positive": 16,
+      "false_negative": 0,
+      "true_positive": 30
+    }
+  },
+  "by_kind": {
+    "email": {
+      "count": 30,
+      "accuracy": 0.8,
+      "precision": 0.7142857142857143,
+      "recall": 1.0,
+      "f1": 0.8333333333333333,
+      "false_positive_rate": 0.4,
+      "confusion_matrix": {
+        "true_negative": 9,
+        "false_positive": 6,
+        "false_negative": 0,
+        "true_positive": 15
+      }
+    },
+    "sms": {
+      "count": 20,
+      "accuracy": 0.5,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6666666666666666,
+      "false_positive_rate": 1.0,
+      "confusion_matrix": {
+        "true_negative": 0,
+        "false_positive": 10,
+        "false_negative": 0,
+        "true_positive": 10
+      }
+    },
+    "url": {
+      "count": 10,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "false_positive_rate": 0.0,
+      "confusion_matrix": {
+        "true_negative": 5,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_positive": 5
+      }
+    }
+  },
+  "by_lang": {
+    "en": {
+      "count": 40,
+      "accuracy": 0.85,
+      "precision": 0.7692307692307693,
+      "recall": 1.0,
+      "f1": 0.8695652173913044,
+      "false_positive_rate": 0.3,
+      "confusion_matrix": {
+        "true_negative": 14,
+        "false_positive": 6,
+        "false_negative": 0,
+        "true_positive": 20
+      }
+    },
+    "roman_urdu": {
+      "count": 20,
+      "accuracy": 0.5,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6666666666666666,
+      "false_positive_rate": 1.0,
+      "confusion_matrix": {
+        "true_negative": 0,
+        "false_positive": 10,
+        "false_negative": 0,
+        "true_positive": 10
+      }
+    }
+  },
+  "misclassified": [
+    {
+      "id": "email-safe-receipt-01",
+      "text_preview": "Subject: Receipt for your recent order Thank you for your purchase. This message",
+      "expected_label": "safe",
+      "predicted_label": "phishing",
+      "score": 93.8
+    },
+    {
+      "id": "email-safe-receipt-02",
+      "text_preview": "Subject: Subscription payment confirmed Your monthly subscription payment was pr",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 53.04
+    },
+    {
+      "id": "email-safe-bank-01",
+      "text_preview": "Subject: Your monthly bank statement is ready Your monthly statement has been po",
+      "expected_label": "safe",
+      "predicted_label": "phishing",
+      "score": 94.36
+    },
+    {
+      "id": "email-safe-security-01",
+      "text_preview": "Subject: URGENT: sign-in verification you requested A sign-in verification was r",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 52.08
+    },
+    {
+      "id": "email-safe-receipt-03",
+      "text_preview": "Subject: Library book renewal receipt Your library account renewed the two books",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 58.45
+    },
+    {
+      "id": "email-safe-bank-02",
+      "text_preview": "Subject: Scheduled bank transfer completed The transfer you scheduled yesterday ",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 51.39
+    },
+    {
+      "id": "sms-safe-otp-01",
+      "text_preview": "Aap ka login OTP [OTP] hai. Is code ko kisi ke sath share na karein. Agar aap ne",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 69.29
+    },
+    {
+      "id": "sms-safe-delivery-01",
+      "text_preview": "Aap ka parcel aaj delivery ke liye nikal gaya hai. Rider aane se pehle parcel re",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.55
+    },
+    {
+      "id": "sms-safe-family-01",
+      "text_preview": "Ammi keh rahi hain ke khana tayyar hai. Ghar aate hue roti le aana, baqi sab sam",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 72.92
+    },
+    {
+      "id": "sms-safe-friend-01",
+      "text_preview": "Dost, hum library ke bahar 5 baje milte hain. Agar traffic ho to araam se aana, ",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 69.57
+    },
+    {
+      "id": "sms-safe-wallet-01",
+      "text_preview": "Aap ki wallet payment kamyabi se receive ho gayi hai. Receipt apni app me dekh s",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.62
+    },
+    {
+      "id": "sms-safe-delivery-02",
+      "text_preview": "Aaj barish ki wajah se parcel ki delivery kal ke liye reschedule kar di gayi hai",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.55
+    },
+    {
+      "id": "sms-safe-bank-01",
+      "text_preview": "Aap ka mahana bank statement tayyar hai. Use apni banking app me dekh lein. Yeh ",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.72
+    },
+    {
+      "id": "sms-safe-family-02",
+      "text_preview": "Ghar walay weekend par nani ke yahan ja rahe hain. Agar tum aa sako to apna plan",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 61.02
+    },
+    {
+      "id": "sms-safe-otp-02",
+      "text_preview": "Aap ki mangi hui password reset request ka code [OTP] hai. Yeh code kisi ko na b",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 49.3
+    },
+    {
+      "id": "sms-safe-delivery-03",
+      "text_preview": "Courier kal subah 9 se 12 ke darmiyan parcel dene aaye ga. Agar us waqt ghar par",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.13
+    }
+  ]
+}
