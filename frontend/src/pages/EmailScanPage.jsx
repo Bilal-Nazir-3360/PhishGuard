@@ -3,6 +3,7 @@ import { api } from '../lib/api.js';
 import RiskBadge from '../components/RiskBadge.jsx';
 import ConfidenceGauge from '../components/ConfidenceGauge.jsx';
 import HighlightedText from '../components/HighlightedText.jsx';
+import AnalysisPanel from '../components/AnalysisPanel.jsx';
 
 const EXAMPLES = [
   {
@@ -112,64 +113,67 @@ export default function EmailScanPage() {
       </form>
 
       {result && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="card p-6 lg:col-span-1 space-y-4">
-            <div className="flex items-center justify-between">
-              <RiskBadge label={result.label} size="lg" />
-              <span className="text-xs text-slate-500">Email scan</span>
-            </div>
-            <ConfidenceGauge
-              label={result.label}
-              confidence={result.confidence}
-              probabilityPhishing={result.probability_phishing}
-            />
-            <div className="rounded-lg bg-slate-50 ring-1 ring-slate-200 p-3 text-sm text-slate-700">
-              <div className="label mb-1">Recommendation</div>
-              {details.recommendation}
-            </div>
-          </div>
-
-          <div className="card p-6 lg:col-span-2 space-y-5">
-            <div>
-              <div className="label mb-2">Email content (suspicious phrases highlighted)</div>
-              <div className="p-4 rounded-lg bg-slate-50 ring-1 ring-slate-200 max-h-96 overflow-auto">
-                <HighlightedText text={displayText} spans={details.highlight_spans || []} />
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="card p-6 lg:col-span-1 space-y-4">
+              <div className="flex items-center justify-between">
+                <RiskBadge label={result.label} size="lg" />
+                <span className="text-xs text-slate-500">Email scan</span>
+              </div>
+              <ConfidenceGauge
+                label={result.label}
+                confidence={result.confidence}
+                probabilityPhishing={result.probability_phishing}
+              />
+              <div className="rounded-lg bg-slate-50 ring-1 ring-slate-200 p-3 text-sm text-slate-700">
+                <div className="label mb-1">Recommendation</div>
+                {details.recommendation}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="card p-6 lg:col-span-2 space-y-5">
               <div>
-                <div className="label mb-2">Suspicious phrases found</div>
-                {details.suspicious_phrases?.length ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {details.suspicious_phrases.map((p) => (
-                      <span key={p} className="chip bg-rose-100 text-rose-800 ring-1 ring-rose-200">
-                        {p}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-slate-500">No suspicious phrases matched.</p>
-                )}
+                <div className="label mb-2">Email content (suspicious phrases highlighted)</div>
+                <div className="p-4 rounded-lg bg-slate-50 ring-1 ring-slate-200 max-h-96 overflow-auto">
+                  <HighlightedText text={displayText} spans={details.highlight_spans || []} />
+                </div>
               </div>
-              <div>
-                <div className="label mb-2">Top phishing-weighted terms (model)</div>
-                {details.top_terms?.length ? (
-                  <div className="space-y-1">
-                    {details.top_terms.map((t) => (
-                      <div key={t.term} className="flex items-center justify-between text-sm">
-                        <span className="font-mono text-slate-700">{t.term}</span>
-                        <span className="text-xs text-slate-500">+{t.weight}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-slate-500">No phishing-leaning terms dominated.</p>
-                )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <div className="label mb-2">Suspicious phrases found</div>
+                  {details.suspicious_phrases?.length ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {details.suspicious_phrases.map((p) => (
+                        <span key={p} className="chip bg-rose-100 text-rose-800 ring-1 ring-rose-200">
+                          {p}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-500">No suspicious phrases matched.</p>
+                  )}
+                </div>
+                <div>
+                  <div className="label mb-2">Top phishing-weighted terms (model)</div>
+                  {details.top_terms?.length ? (
+                    <div className="space-y-1">
+                      {details.top_terms.map((t) => (
+                        <div key={t.term} className="flex items-center justify-between text-sm">
+                          <span className="font-mono text-slate-700">{t.term}</span>
+                          <span className="text-xs text-slate-500">+{t.weight}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-500">No phishing-leaning terms dominated.</p>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
+          <AnalysisPanel details={details} />
+        </>
       )}
     </div>
   );
