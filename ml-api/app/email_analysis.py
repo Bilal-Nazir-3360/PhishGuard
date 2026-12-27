@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from email import policy
-from email.parser import Parser
+from email.parser import BytesParser
 from email.utils import getaddresses
 from typing import Any
 from urllib.parse import urlsplit
@@ -333,7 +333,11 @@ def analyze_email(raw_or_text: str) -> dict[str, Any]:
     """Extract visible body text, offline link metadata, auth status, and findings."""
     raw_or_text = raw_or_text.lstrip("\ufeff")
     has_headers = _looks_like_raw_email(raw_or_text)
-    message = Parser(policy=policy.default).parsestr(raw_or_text) if has_headers else None
+    message = (
+        BytesParser(policy=policy.default).parsebytes(raw_or_text.encode("utf-8"))
+        if has_headers
+        else None
+    )
     findings: list[dict[str, str]] = []
     auth = {"spf": "none", "dkim": "none", "dmarc": "none"}
     visible_parts: list[str] = []
@@ -355,10 +359,14 @@ def analyze_email(raw_or_text: str) -> dict[str, Any]:
             content_type = part.get_content_type()
             if content_type not in {"text/plain", "text/html"}:
                 continue
-            content = part.get_content()
-            if isinstance(content, bytes):
+            payload = part.get_payload(decode=True)
+            if payload is None:
+                content = part.get_content()
+            elif isinstance(payload, bytes):
                 charset = part.get_content_charset() or "utf-8"
-                content = content.decode(charset, errors="replace")
+                content = payload.decode(charset, errors="replace")
+            else:
+                content = payload
             content = str(content)
             if content_type == "text/html" or _is_html(content):
                 visible, non_link_text, html_links = _extract_html(content)

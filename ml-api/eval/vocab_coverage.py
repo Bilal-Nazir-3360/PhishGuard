@@ -12,6 +12,7 @@ EVAL_DIR = Path(__file__).resolve().parent
 ROOT_DIR = EVAL_DIR.parent
 sys.path.insert(0, str(ROOT_DIR))
 
+from app.email_analysis import analyze_email
 from app.email_features import clean_email_text
 from app.email_vocab import (
     load_email_vectorizer,
@@ -51,7 +52,8 @@ def load_vectorizer():
 def measure_coverage(items: list[dict[str, Any]], vectorizer) -> list[dict[str, Any]]:
     results = []
     for item in items:
-        cleaned = clean_email_text(item["text"])
+        visible_text = analyze_email(item["text"])["visible_text"]
+        cleaned = clean_email_text(visible_text)
         coverage, unknown_tokens = text_vocab_coverage_and_unknown_tokens(
             cleaned, vectorizer
         )

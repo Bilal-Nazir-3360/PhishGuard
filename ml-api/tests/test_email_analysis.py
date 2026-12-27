@@ -118,6 +118,29 @@ def test_plain_text_email_without_headers_has_none_auth_status() -> None:
     assert prediction.label == "safe"
 
 
+def test_raw_email_preserves_unicode_visible_text() -> None:
+    raw_email = """From: Sender <sender@example.com>
+Subject: Delivery update
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+The carrier moved your delivery window to 1–3 PM. “Café” is ready."""
+
+    analysis = analyze_email(raw_email)
+
+    assert "1–3" in analysis["visible_text"]
+    assert "“Café”" in analysis["visible_text"]
+    assert r"\u" not in analysis["visible_text"]
+
+
+def test_plain_text_with_urdu_preserves_unicode() -> None:
+    text = "آپ کی ترسیل کا وقت تبدیل ہو گیا ہے۔"
+
+    analysis = analyze_email(text)
+
+    assert analysis["visible_text"] == text
+
+
 def test_handwritten_english_phishing_email_does_not_need_review() -> None:
     text = "Urgent: verify your account password now."
 
