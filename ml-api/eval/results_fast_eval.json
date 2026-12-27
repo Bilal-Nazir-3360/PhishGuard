@@ -1,0 +1,258 @@
+{
+  "evaluation_set": "eval_set.jsonl",
+  "item_count": 60,
+  "label_mapping": {
+    "safe": 0,
+    "phishing": 1,
+    "suspicious_prediction": 1
+  },
+  "overall": {
+    "count": 60,
+    "accuracy": 0.8,
+    "precision": 0.7142857142857143,
+    "recall": 1.0,
+    "f1": 0.8333333333333333,
+    "false_positive_rate": 0.4,
+    "confusion_matrix": {
+      "true_negative": 18,
+      "false_positive": 12,
+      "false_negative": 0,
+      "true_positive": 30
+    }
+  },
+  "by_kind": {
+    "email": {
+      "count": 30,
+      "accuracy": 0.9,
+      "precision": 0.8333333333333334,
+      "recall": 1.0,
+      "f1": 0.9090909090909091,
+      "false_positive_rate": 0.2,
+      "confusion_matrix": {
+        "true_negative": 12,
+        "false_positive": 3,
+        "false_negative": 0,
+        "true_positive": 15
+      },
+      "abstain_rate": 0.0,
+      "without_review": {
+        "count": 30,
+        "accuracy": 0.9,
+        "precision": 0.8333333333333334,
+        "recall": 1.0,
+        "f1": 0.9090909090909091,
+        "false_positive_rate": 0.2,
+        "confusion_matrix": {
+          "true_negative": 12,
+          "false_positive": 3,
+          "false_negative": 0,
+          "true_positive": 15
+        }
+      }
+    },
+    "sms": {
+      "count": 20,
+      "accuracy": 0.55,
+      "precision": 0.5263157894736842,
+      "recall": 1.0,
+      "f1": 0.6896551724137931,
+      "false_positive_rate": 0.9,
+      "confusion_matrix": {
+        "true_negative": 1,
+        "false_positive": 9,
+        "false_negative": 0,
+        "true_positive": 10
+      },
+      "abstain_rate": 1.0,
+      "without_review": {
+        "count": 0,
+        "accuracy": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "false_positive_rate": 0.0,
+        "confusion_matrix": {
+          "true_negative": 0,
+          "false_positive": 0,
+          "false_negative": 0,
+          "true_positive": 0
+        }
+      }
+    },
+    "url": {
+      "count": 10,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "false_positive_rate": 0.0,
+      "confusion_matrix": {
+        "true_negative": 5,
+        "false_positive": 0,
+        "false_negative": 0,
+        "true_positive": 5
+      },
+      "abstain_rate": 0.0,
+      "without_review": {
+        "count": 10,
+        "accuracy": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "confusion_matrix": {
+          "true_negative": 5,
+          "false_positive": 0,
+          "false_negative": 0,
+          "true_positive": 5
+        }
+      }
+    }
+  },
+  "by_lang": {
+    "en": {
+      "count": 40,
+      "accuracy": 0.925,
+      "precision": 0.8695652173913043,
+      "recall": 1.0,
+      "f1": 0.9302325581395349,
+      "false_positive_rate": 0.15,
+      "confusion_matrix": {
+        "true_negative": 17,
+        "false_positive": 3,
+        "false_negative": 0,
+        "true_positive": 20
+      },
+      "abstain_rate": 0.0,
+      "without_review": {
+        "count": 40,
+        "accuracy": 0.925,
+        "precision": 0.8695652173913043,
+        "recall": 1.0,
+        "f1": 0.9302325581395349,
+        "false_positive_rate": 0.15,
+        "confusion_matrix": {
+          "true_negative": 17,
+          "false_positive": 3,
+          "false_negative": 0,
+          "true_positive": 20
+        }
+      }
+    },
+    "roman_urdu": {
+      "count": 20,
+      "accuracy": 0.55,
+      "precision": 0.5263157894736842,
+      "recall": 1.0,
+      "f1": 0.6896551724137931,
+      "false_positive_rate": 0.9,
+      "confusion_matrix": {
+        "true_negative": 1,
+        "false_positive": 9,
+        "false_negative": 0,
+        "true_positive": 10
+      },
+      "abstain_rate": 1.0,
+      "without_review": {
+        "count": 0,
+        "accuracy": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "false_positive_rate": 0.0,
+        "confusion_matrix": {
+          "true_negative": 0,
+          "false_positive": 0,
+          "false_negative": 0,
+          "true_positive": 0
+        }
+      }
+    }
+  },
+  "misclassified": [
+    {
+      "id": "email-safe-receipt-01",
+      "text_preview": "Subject: Receipt for your recent order Thank you for your purchase. This message",
+      "expected_label": "safe",
+      "predicted_label": "phishing",
+      "score": 96.1
+    },
+    {
+      "id": "email-safe-bank-01",
+      "text_preview": "Subject: Your monthly bank statement is ready Your monthly statement has been po",
+      "expected_label": "safe",
+      "predicted_label": "phishing",
+      "score": 96.39
+    },
+    {
+      "id": "email-safe-receipt-03",
+      "text_preview": "Subject: Library book renewal receipt Your library account renewed the two books",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 52.95
+    },
+    {
+      "id": "sms-safe-otp-01",
+      "text_preview": "Aap ka login OTP [OTP] hai. Is code ko kisi ke sath share na karein. Agar aap ne",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 70.55
+    },
+    {
+      "id": "sms-safe-delivery-01",
+      "text_preview": "Aap ka parcel aaj delivery ke liye nikal gaya hai. Rider aane se pehle parcel re",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.91
+    },
+    {
+      "id": "sms-safe-family-01",
+      "text_preview": "Ammi keh rahi hain ke khana tayyar hai. Ghar aate hue roti le aana, baqi sab sam",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.01
+    },
+    {
+      "id": "sms-safe-friend-01",
+      "text_preview": "Dost, hum library ke bahar 5 baje milte hain. Agar traffic ho to araam se aana, ",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 70.97
+    },
+    {
+      "id": "sms-safe-wallet-01",
+      "text_preview": "Aap ki wallet payment kamyabi se receive ho gayi hai. Receipt apni app me dekh s",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.92
+    },
+    {
+      "id": "sms-safe-delivery-02",
+      "text_preview": "Aaj barish ki wajah se parcel ki delivery kal ke liye reschedule kar di gayi hai",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.9
+    },
+    {
+      "id": "sms-safe-bank-01",
+      "text_preview": "Aap ka mahana bank statement tayyar hai. Use apni banking app me dekh lein. Yeh ",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.95
+    },
+    {
+      "id": "sms-safe-family-02",
+      "text_preview": "Ghar walay weekend par nani ke yahan ja rahe hain. Agar tum aa sako to apna plan",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 57.15
+    },
+    {
+      "id": "sms-safe-delivery-03",
+      "text_preview": "Courier kal subah 9 se 12 ke darmiyan parcel dene aaye ga. Agar us waqt ghar par",
+      "expected_label": "safe",
+      "predicted_label": "suspicious",
+      "score": 74.75
+    }
+  ]
+}

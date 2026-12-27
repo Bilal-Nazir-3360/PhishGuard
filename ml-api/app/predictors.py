@@ -15,7 +15,7 @@ from .email_features import (
 )
 from .email_analysis import analyze_email
 from .config import COVERAGE_REVIEW_THRESHOLD, MIN_UNKNOWN_TOKENS_FOR_REVIEW
-from .email_vocab import text_vocab_coverage_and_unknown_tokens
+from .email_vocab import get_feature_names, text_vocab_coverage_and_unknown_tokens
 from .url_features import (
     URL_FEATURE_NAMES,
     extract_features,
@@ -196,13 +196,18 @@ def predict_email(text: str, model, url_model=None) -> Prediction:
 
     top_terms: List[Dict[str, float]] = []
     try:
-        base_estimator = _calibrated_base_estimator(model)
-        vectorizer = base_estimator.named_steps["tfidf"]
-        clf = base_estimator.named_steps["clf"]
+        model_steps = getattr(model, "named_steps", {})
+        if "tfidf" in model_steps and "clf" in model_steps:
+            vectorizer = model_steps["tfidf"]
+            clf = _calibrated_base_estimator(model_steps["clf"])
+        else:
+            base_estimator = _calibrated_base_estimator(model)
+            vectorizer = base_estimator.named_steps["tfidf"]
+            clf = base_estimator.named_steps["clf"]
         coefs = clf.coef_[0]
         x = vectorizer.transform([cleaned])
         nz = x.nonzero()[1]
-        feature_names = vectorizer.get_feature_names_out()
+        feature_names = get_feature_names(vectorizer)
         scored = [(feature_names[i], float(coefs[i] * x[0, i])) for i in nz]
         scored.sort(key=lambda t: t[1], reverse=True)
         for term, weight in scored[:10]:

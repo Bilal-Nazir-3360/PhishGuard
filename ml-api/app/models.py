@@ -83,9 +83,12 @@ def load_metrics() -> dict[str, Any]:
     return metrics
 
 
-def _save_report(key: str, report: TrainReport) -> None:
+def _save_report(key: str, report: TrainReport, model_path: Path) -> None:
     metrics = load_metrics()
     metrics[key] = report.as_dict()
+    metrics[key]["model_size_mb"] = round(
+        model_path.stat().st_size / (1024 * 1024), 2
+    )
     temporary_path = METRICS_PATH.with_suffix(".json.tmp")
     temporary_path.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
     temporary_path.replace(METRICS_PATH)
@@ -125,7 +128,7 @@ def _url_train_test_split(
 
 def _make_report(
     name: str,
-    model: CalibratedClassifierCV,
+    model: CalibratedClassifierCV | Pipeline,
     X_test: Any,
     y_test: np.ndarray,
     n_train: int,
@@ -152,6 +155,28 @@ def _make_report(
         n_train=n_train,
         n_test=len(y_test),
     )
+
+
+def _make_url_classifier() -> CalibratedClassifierCV:
+    return CalibratedClassifierCV(
+        estimator=RandomForestClassifier(
+            n_estimators=150,
+            max_depth=None,
+            min_samples_leaf=3,
+            n_jobs=N_JOBS,
+            random_state=RANDOM_STATE,
+            class_weight="balanced",
+        ),
+        method="sigmoid",
+        cv=5,
+        ensemble=False,
+        n_jobs=N_JOBS,
+    )
+
+
+def _set_url_prediction_jobs(model: CalibratedClassifierCV) -> None:
+    for calibrated_classifier in model.calibrated_classifiers_:
+        calibrated_classifier.estimator.set_params(n_jobs=1)
 
 
 def train_url_model() -> Tuple[CalibratedClassifierCV, TrainReport]:
@@ -183,30 +208,19 @@ def train_url_model() -> Tuple[CalibratedClassifierCV, TrainReport]:
     if len(np.unique(y_train)) != 2 or len(np.unique(y_test)) != 2:
         raise ValueError("Grouped URL split must contain both classes in train and test")
 
-    classifier = CalibratedClassifierCV(
-        estimator=RandomForestClassifier(
-            n_estimators=300,
-            max_depth=None,
-            min_samples_leaf=1,
-            n_jobs=N_JOBS,
-            random_state=RANDOM_STATE,
-            class_weight="balanced",
-        ),
-        method="sigmoid",
-        cv=5,
-        n_jobs=N_JOBS,
-    )
+    classifier = _make_url_classifier()
     classifier.fit(X_train, y_train)
+    _set_url_prediction_jobs(classifier)
     report = _make_report("url_rf", classifier, X_test, y_test, len(y_train))
     joblib.dump(
         {"model": classifier, "feature_names": list(URL_FEATURE_NAMES)},
         URL_MODEL_PATH,
     )
-    _save_report("url", report)
+    _save_report("url", report, URL_MODEL_PATH)
     return classifier, report
 
 
-def train_email_model() -> Tuple[CalibratedClassifierCV, TrainReport]:
+def train_email_model() -> Tuple[Pipeline, TrainReport]:
     csv = try_load_emails_csv()
     if csv is not None:
         texts, labels = csv
@@ -227,34 +241,40 @@ def train_email_model() -> Tuple[CalibratedClassifierCV, TrainReport]:
         random_state=RANDOM_STATE,
         stratify=y,
     )
-    pipeline = Pipeline([
-        ("tfidf", TfidfVectorizer(
-            ngram_range=(1, 2),
-            min_df=1,
-            max_df=1.0,
-            sublinear_tf=True,
-            strip_accents="unicode",
-            lowercase=False,
-        )),
-        ("clf", LogisticRegression(
+    vectorizer = TfidfVectorizer(
+        ngram_range=(1, 2),
+        min_df=1,
+        max_df=1.0,
+        sublinear_tf=True,
+        strip_accents="unicode",
+        lowercase=False,
+    )
+    X_train_tfidf = vectorizer.fit_transform(X_train)
+    X_test_tfidf = vectorizer.transform(X_test)
+    vectorizer.stop_words_ = None
+
+    classifier = CalibratedClassifierCV(
+        estimator=LogisticRegression(
             max_iter=2000,
             class_weight="balanced",
             C=2.0,
             solver="liblinear",
             n_jobs=N_JOBS,
-        )),
-    ])
-    classifier = CalibratedClassifierCV(
-        estimator=pipeline,
+        ),
         method="sigmoid",
         cv=5,
+        ensemble=False,
         n_jobs=N_JOBS,
     )
-    classifier.fit(X_train, y_train)
-    report = _make_report("email_lr", classifier, X_test, y_test, len(y_train))
-    joblib.dump(classifier, EMAIL_MODEL_PATH)
-    _save_report("email", report)
-    return classifier, report
+    classifier.fit(X_train_tfidf, y_train)
+    report = _make_report("email_lr", classifier, X_test_tfidf, y_test, len(y_train))
+    pipeline = Pipeline([
+        ("tfidf", vectorizer),
+        ("clf", classifier),
+    ])
+    joblib.dump(pipeline, EMAIL_MODEL_PATH)
+    _save_report("email", report, EMAIL_MODEL_PATH)
+    return pipeline, report
 
 
 def _saved_report_exists(key: str) -> bool:
@@ -264,21 +284,44 @@ def _saved_report_exists(key: str) -> bool:
 
 def load_or_train_url_model() -> Tuple[CalibratedClassifierCV, dict[str, Any] | None]:
     if URL_MODEL_PATH.exists() and os.environ.get("FORCE_RETRAIN") != "1":
-        bundle = joblib.load(URL_MODEL_PATH)
-        if (
-            isinstance(bundle, dict)
-            and isinstance(bundle.get("model"), CalibratedClassifierCV)
-            and _saved_report_exists("url")
-        ):
-            return bundle["model"], load_metrics()["url"]
+        metrics = load_metrics()
+        report = metrics.get("url")
+        if isinstance(report, dict) and "model_size_mb" in report:
+            bundle = joblib.load(URL_MODEL_PATH)
+            model = bundle.get("model") if isinstance(bundle, dict) else None
+            if (
+                isinstance(model, CalibratedClassifierCV)
+                and len(getattr(model, "calibrated_classifiers_", [])) == 1
+                and _saved_report_exists("url")
+            ):
+                _set_url_prediction_jobs(model)
+                return model, report
     return train_url_model()
 
 
-def load_or_train_email_model() -> Tuple[CalibratedClassifierCV, dict[str, Any] | None]:
+def load_or_train_email_model() -> Tuple[Pipeline, dict[str, Any] | None]:
     if EMAIL_MODEL_PATH.exists() and os.environ.get("FORCE_RETRAIN") != "1":
-        classifier = joblib.load(EMAIL_MODEL_PATH)
-        if isinstance(classifier, CalibratedClassifierCV) and _saved_report_exists("email"):
-            return classifier, load_metrics()["email"]
+        metrics = load_metrics()
+        report = metrics.get("email")
+        if isinstance(report, dict) and "model_size_mb" in report:
+            model = joblib.load(EMAIL_MODEL_PATH)
+            if (
+                isinstance(model, Pipeline)
+                and "tfidf" in model.named_steps
+                and "clf" in model.named_steps
+                and isinstance(
+                    model.named_steps["clf"], CalibratedClassifierCV
+                )
+                and len(
+                    getattr(
+                        model.named_steps["clf"],
+                        "calibrated_classifiers_",
+                        [],
+                    )
+                ) == 1
+                and _saved_report_exists("email")
+            ):
+                return model, report
     return train_email_model()
 
 

@@ -1,49 +1,51 @@
 {
   "url": {
     "name": "url_rf",
-    "accuracy": 0.9032541776605101,
-    "precision": 0.8998581136584273,
-    "recall": 0.9178155228882626,
-    "f1": 0.9087481146304676,
-    "false_positive_rate": 0.11283129995793016,
-    "roc_auc": 0.9639265912925854,
+    "accuracy": 0.905412968737507,
+    "precision": 0.9064270070236387,
+    "recall": 0.9141594942493716,
+    "f1": 0.9102768297307546,
+    "false_positive_rate": 0.10424905342869163,
+    "roc_auc": 0.9664608559066302,
     "confusion_matrix": [
       [
-        10544,
-        1341
+        10646,
+        1239
       ],
       [
-        1079,
-        12050
+        1127,
+        12002
       ]
     ],
     "n_train": 94985,
     "n_test": 25014,
     "train_size": 94985,
-    "test_size": 25014
+    "test_size": 25014,
+    "model_size_mb": 100.68
   },
   "email": {
     "name": "email_lr",
-    "accuracy": 0.9879166666666667,
-    "precision": 0.9857308777169405,
-    "recall": 0.9901666666666666,
-    "f1": 0.9879437931321194,
-    "false_positive_rate": 0.014333333333333333,
-    "roc_auc": 0.9985046111111111,
+    "accuracy": 0.9880833333333333,
+    "precision": 0.9894701654688284,
+    "recall": 0.9866666666666667,
+    "f1": 0.9880664274388717,
+    "false_positive_rate": 0.0105,
+    "roc_auc": 0.9986223333333333,
     "confusion_matrix": [
       [
-        5914,
-        86
+        5937,
+        63
       ],
       [
-        59,
-        5941
+        80,
+        5920
       ]
     ],
     "n_train": 48000,
     "n_test": 12000,
     "train_size": 48000,
-    "test_size": 12000
+    "test_size": 12000,
+    "model_size_mb": 134.13
   },
   "notes": "Email labels include spam and fraud; safe emails come mostly from mailing lists and business email; email metrics come from a random split of one combined dataset (same-source), so they are not a cross-dataset result."
 }
